@@ -1,0 +1,55 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+model User {
+  id        Int                @id @default(autoincrement())
+  email     String             @unique
+  username  String?
+  name      String?
+  posts     Post[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}
+
+model Post {
+  id        Int                @id @default(autoincrement())
+  title     String
+  content   String?
+  author    User               @relation(fields: [authorId], references: [id])
+  authorId  Int
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}
+
+
+model Product {
+  id         Int         @id @default(autoincrement())
+  sku        String      @unique
+  name       String
+  priceCents Int
+  stockQty   Int         @default(0)
+  isActive   Boolean     @default(true)
+  orderItems OrderItem[]
+}
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  orderNumber String      @unique
+  status      String      @default("PAID")
+  totalCents  Int
+  items       OrderItem[]
+}
+
+model OrderItem {
+  id             Int     @id @default(autoincrement())
+  order          Order   @relation(fields: [orderId], references: [id])
+  orderId        Int
+  product        Product @relation(fields: [productId], references: [id])
+  productId      Int
+  quantity       Int
+  unitPriceCents Int
+}
