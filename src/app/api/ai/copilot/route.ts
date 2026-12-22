@@ -117,6 +117,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         model,
         temperature: 0.2,
+        max_tokens: Number(process.env.COPILOT_MAX_TOKENS) || 600,
         messages: [
           {
             role: "system",
