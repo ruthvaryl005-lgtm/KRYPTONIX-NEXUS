@@ -134,3 +134,46 @@ svg {
   0% { transform: translateX(-140%) skewX(-20deg); }
   100% { transform: translateX(240%) skewX(-20deg); }
 }
+
+@keyframes nexus-rainbow-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.nexus-sent-rainbow {
+  position: relative;
+  background:
+    linear-gradient(#161021, #161021) padding-box,
+    linear-gradient(
+      120deg,
+      #ff5f6d,
+      #ffc371,
+      #ffe66d,
+      #4ade80,
+      #38bdf8,
+      #a855f7,
+      #ff5f6d
+    ) border-box;
+  background-size: 100% 100%, 300% 300%;
+  border: 1.5px solid transparent;
+  animation: nexus-rainbow-shift 5s ease infinite;
+  box-shadow:
+    0 0 18px rgba(255, 195, 113, 0.28),
+    0 0 34px rgba(168, 85, 247, 0.22);
+}
+
+.nexus-sent-rainbow--shout {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  box-shadow:
+    0 0 24px rgba(56, 189, 248, 0.35),
+    0 0 42px rgba(255, 95, 109, 0.3);
+}

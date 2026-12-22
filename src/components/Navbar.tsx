@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 const navItems = [
   { href: "/", label: "Overview", shortLabel: "Overview" },
   { href: "/pos", label: "POS Terminal", shortLabel: "POS" },
+  { href: "/chats", label: "Chats", shortLabel: "Chats" },
+  { href: "/ai", label: "AI Assistance", shortLabel: "AI" },
 ];
 
 export default function Navbar() {

@@ -1,0 +1,221 @@
+"use client";
+
+import { useState } from "react";
+import Navbar from "@/components/Navbar";
+
+type AiMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  shout?: boolean;
+};
+
+function cleanAiText(raw: string): string {
+  return raw
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/^\s*-\s+/gm, "• ")
+    .trim();
+}
+
+const STARTERS = [
+  "Low stock alert",
+  "VAT breakdown (16%)",
+  "Recent orders summary",
+];
+
+export default function AiAssistancePage() {
+  const [threadId, setThreadId] = useState<number | null>(1);
+  const [messages, setMessages] = useState<AiMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [shoutMode, setShoutMode] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function sendPrompt(promptText: string) {
+    const raw = promptText.trim();
+    if (!raw || loading) return;
+
+    const trimmed = shoutMode ? raw.toUpperCase() : raw;
+
+    setError(null);
+    setLoading(true);
+    setInput("");
+
+    const nextHistory = [
+      ...messages.map((m) => ({ role: m.role, content: m.text })),
+      { role: "user" as const, content: trimmed },
+    ];
+
+    const userMsg: AiMessage = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      text: trimmed,
+      shout: shoutMode,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+
+    try {
+      const res = await fetch("/api/ai/copilot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: trimmed,
+          message: trimmed,
+          threadId,
+          history: nextHistory,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "AI Assistance request failed.");
+        return;
+      }
+
+      if (typeof data.threadId === "number") {
+        setThreadId(data.threadId);
+      }
+
+      const reply =
+        typeof data.reply === "string"
+          ? data.reply
+          : typeof data.response === "string"
+            ? data.response
+            : typeof data.message === "string"
+              ? data.message
+              : JSON.stringify(data);
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          text: cleanAiText(reply),
+        },
+      ]);
+    } catch {
+      setError("Network error talking to AI Assistance.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#09070c] text-slate-100">
+      <Navbar />
+
+      <main className="mx-auto flex max-w-5xl flex-col px-3 py-4 sm:px-6">
+        <div className="flex min-h-[calc(100dvh-7.5rem)] flex-col overflow-hidden rounded-3xl border border-[#C89B3C]/35 bg-[radial-gradient(ellipse_at_top,_#261733_0%,_#120c18_55%,_#09070c_100%)] shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+          <header className="flex items-center justify-between border-b border-[#C89B3C]/20 bg-[#120c19]/85 px-4 py-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#E8C97A]">
+                Inventory &amp; Ops Copilot
+              </p>
+              <h1 className="text-base font-bold text-white">Lurb AI Assistant</h1>
+            </div>
+            </header>
+
+          <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+            {messages.length === 0 ? (
+              <div className="mx-auto mt-8 max-w-md rounded-3xl border border-[#C89B3C]/25 bg-[#140d1d]/80 p-6 text-center">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E8C97A]">
+                  Ready
+                </p>
+                <p className="mt-2 text-sm text-white/75">
+                  Ask about stock levels, SKUs, VAT math, or daily orders.
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {STARTERS.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => sendPrompt(chip)}
+                      className="rounded-full border border-[#C89B3C]/40 bg-[#1c1328] px-3 py-1.5 text-xs font-medium text-[#E8C97A] hover:bg-[#C89B3C]/20"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((m) => {
+                const isUser = m.role === "user";
+                const isShout = Boolean(isUser && m.shout);
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex ${isUser ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap ${
+                        isUser
+                          ? `nexus-sent-rainbow text-white ${
+                              isShout ? "nexus-sent-rainbow--shout" : ""
+                            }`
+                          : "border border-white/12 bg-[#161021]/95 text-slate-100"
+                      }`}
+                    >
+                      {m.text}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+            {loading && (
+              <div className="text-xs text-[#E8C97A]/80">Thinking...</div>
+            )}
+          </div>
+
+          {error && (
+            <div className="mx-4 mb-2 rounded-2xl border border-red-500/40 bg-red-950/60 px-3.5 py-2 text-xs text-red-200">
+              {error}
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendPrompt(input);
+            }}
+            className="border-t border-[#C89B3C]/20 bg-[#100a16]/90 p-3 sm:p-4"
+          >
+            <div className="mb-2 flex items-center justify-between text-[11px] text-white/60">
+              <button
+                type="button"
+                onClick={() => setShoutMode((prev) => !prev)}
+                className={[
+                  "rounded-full border px-3 py-1 font-semibold transition",
+                  shoutMode
+                    ? "border-[#E8C97A] bg-[#C89B3C]/20 text-[#E8C97A]"
+                    : "border-white/15 bg-white/[0.03] text-white/60",
+                ].join(" ")}
+              >
+                {shoutMode ? "SHOUT + RAINBOW: ON" : "SHOUT: OFF"}
+              </button>
+              <span>Built by Ruth</span>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={
+                  shoutMode
+                    ? "Shout a Copilot prompt..."
+                    : "Ask about stock, VAT, or orders..."
+                }
+                className="min-h-[44px] flex-1 rounded-2xl border border-white/15 bg-[#181124] px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-[#E8C97A] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                className="kryptonix-shimmer relative h-[44px] overflow-hidden rounded-2xl bg-gradient-to-b from-[#E8C97A] via-[#C89B3C] to-[#8A621E] px-5 text-sm font-bold text-[#120E18] disabled:opacity-45"
+              >
+                Ask
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  );
+}
