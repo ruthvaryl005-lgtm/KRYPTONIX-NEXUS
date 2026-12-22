@@ -47,6 +47,7 @@ export function NexusChatsPanel({
   developerLabel?: string;
 }) {
   const [threads, setThreads] = useState<ChatThreadItem[]>([]);
+  const [copiedReplyId, setCopiedReplyId] = useState<string | number | null>(null);
   const [activeId, setActiveId] = useState<number | null>(initialThreadId);
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [draft, setDraft] = useState("");
@@ -233,6 +234,30 @@ export function NexusChatsPanel({
       setSending(false);
     }
   }
+
+  const handleCopyAiReply = async (key: string | number, text: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCopiedReplyId(key);
+      window.setTimeout(() => {
+        setCopiedReplyId((curr) => (curr === key ? null : curr));
+      }, 1500);
+    } catch {
+      setCopiedReplyId(null);
+    }
+  };
 
   return (
     <div className="relative flex h-[calc(100dvh-5.5rem)] min-h-[540px] w-full overflow-hidden rounded-3xl border border-[#C89B3C]/35 bg-[radial-gradient(ellipse_at_top,_#261733_0%,_#120c18_52%,_#09070c_100%)] text-slate-100 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
@@ -483,7 +508,7 @@ export function NexusChatsPanel({
                             <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C97A]">
                               ● KRYPTONIX AI
                             </span>
-                            <span className="text-[10px] text-emerald-300/90">Online</span>
+                            <div className="flex items-center gap-2"><button type="button" onClick={() => handleCopyAiReply(m.id ?? m.createdAt, cleanAiText(m.body))} className="rounded border border-[#E8C97A]/40 bg-black/30 px-1.5 py-0.5 text-[10px] font-medium text-[#E8C97A] hover:bg-[#E8C97A]/15">{copiedReplyId === (m.id ?? m.createdAt) ? "Copied" : "Copy"}</button><span className="text-[10px] text-emerald-300/90">Online</span></div>
                           </div>
                           <p className="whitespace-pre-wrap break-words">
                             {cleanAiText(m.body)}
