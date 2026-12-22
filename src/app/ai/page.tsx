@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 
 type AiMessage = {
@@ -10,11 +10,58 @@ type AiMessage = {
   shout?: boolean;
 };
 
+type ParsedSection = {
+  heading: string | null;
+  lines: string[];
+};
+
 function cleanAiText(raw: string): string {
   return raw
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/^\s*-\s+/gm, "• ")
+    .split("\n")
+    .map((line) => line.replace(/^[#>*\s-]+/g, "").replace(/[*#`~]+/g, "").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+function parseAssistantSections(raw: string): {
+  intro: string[];
+  sections: ParsedSection[];
+} {
+  const cleaned = cleanAiText(raw);
+  const lines = cleaned.split("\n").map((l) => l.trim()).filter(Boolean);
+
+  const knownHeadings = new Set([
+    "inventory insights",
+    "pricing & vat",
+    "pricing and vat",
+    "trends",
+    "action plan",
+    "summary",
+    "recommendations",
+  ]);
+
+  const intro: string[] = [];
+  const sections: ParsedSection[] = [];
+  let current: ParsedSection | null = null;
+
+  for (const line of lines) {
+    const normalized = line.replace(/:$/, "").toLowerCase();
+    const isHeading =
+      knownHeadings.has(normalized) ||
+      (line.endsWith(":") && line.length <= 36 && !/^\d+\./.test(line));
+
+    if (isHeading) {
+      current = { heading: line.replace(/:$/, ""), lines: [] };
+      sections.push(current);
+    } else if (current) {
+      current.lines.push(line);
+    } else {
+      intro.push(line);
+    }
+  }
+
+  return { intro, sections };
 }
 
 const STARTERS = [
@@ -31,43 +78,58 @@ export default function AiAssistancePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    async function loadHistory() {
+      try {
+        const q = threadId ? `?threadId=${threadId}` : "";
+        const res = await fetch(`/api/ai/copilot${q}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active || !Array.isArray(data.messages)) return;
+        const mapped: AiMessage[] = data.messages.map(
+          (row: { id?: number | string; role?: string; content?: string }, i: number) => ({
+            id: String(row.id ?? `h-${i}`),
+            role: row.role === "assistant" ? "assistant" : "user",
+            text: String(row.content ?? ""),
+          })
+        );
+        setMessages(mapped);
+      } catch {
+        // Keep UI usable if initial history fetch fails
+      }
+    }
+    loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [threadId]);
+
   async function sendPrompt(promptText: string) {
     const raw = promptText.trim();
     if (!raw || loading) return;
 
-    const trimmed = shoutMode ? raw.toUpperCase() : raw;
+    const finalPrompt = shoutMode ? raw.toUpperCase() : raw;
 
     setError(null);
     setLoading(true);
     setInput("");
 
-    const nextHistory = [
-      ...messages.map((m) => ({ role: m.role, content: m.text })),
-      { role: "user" as const, content: trimmed },
-    ];
-
-    const userMsg: AiMessage = {
-      id: `u-${Date.now()}`,
-      role: "user",
-      text: trimmed,
-      shout: shoutMode,
-    };
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [
+      ...prev,
+      { id: `u-${Date.now()}`, role: "user", text: finalPrompt, shout: shoutMode },
+    ]);
 
     try {
       const res = await fetch("/api/ai/copilot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: trimmed,
-          message: trimmed,
-          threadId,
-          history: nextHistory,
-        }),
+        body: JSON.stringify({ prompt: finalPrompt, threadId }),
       });
-      const data = await res.json();
+
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "AI Assistance request failed.");
+        setError(data.error || `Request failed (${res.status}).`);
         return;
       }
 
@@ -78,22 +140,16 @@ export default function AiAssistancePage() {
       const reply =
         typeof data.reply === "string"
           ? data.reply
-          : typeof data.response === "string"
-            ? data.response
-            : typeof data.message === "string"
-              ? data.message
-              : JSON.stringify(data);
+          : typeof data.message === "string"
+            ? data.message
+            : "No response generated.";
 
       setMessages((prev) => [
         ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          text: cleanAiText(reply),
-        },
+        { id: `a-${Date.now()}`, role: "assistant", text: reply },
       ]);
     } catch {
-      setError("Network error talking to AI Assistance.");
+      setError("Network error talking to Lurb AI Assistant.");
     } finally {
       setLoading(false);
     }
@@ -112,7 +168,7 @@ export default function AiAssistancePage() {
               </p>
               <h1 className="text-base font-bold text-white">Lurb AI Assistant</h1>
             </div>
-            </header>
+          </header>
 
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
             {messages.length === 0 ? (
@@ -137,31 +193,89 @@ export default function AiAssistancePage() {
                 </div>
               </div>
             ) : (
-              messages.map((m) => {
+              messages.map((m, idx) => {
                 const isUser = m.role === "user";
                 const isShout = Boolean(isUser && m.shout);
+                const isLatestReply = !isUser && idx === messages.length - 1;
+
+                if (isUser) {
+                  return (
+                    <div key={m.id} className="flex justify-end">
+                      <div
+                        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap text-white nexus-sent-rainbow ${
+                          isShout ? "nexus-sent-rainbow--shout" : ""
+                        }`}
+                      >
+                        {m.text}
+                      </div>
+                    </div>
+                  );
+                }
+
+                const { intro, sections } = parseAssistantSections(m.text);
+
                 return (
-                  <div
-                    key={m.id}
-                    className={`flex ${isUser ? "justify-end" : "justify-start"}`}
-                  >
+                  <div key={m.id} className="flex justify-start">
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap ${
-                        isUser
-                          ? `nexus-sent-rainbow text-white ${
-                              isShout ? "nexus-sent-rainbow--shout" : ""
-                            }`
-                          : "border border-white/12 bg-[#161021]/95 text-slate-100"
+                      className={`nexus-ai-decorated-frame w-full max-w-[92%] ${
+                        isLatestReply ? "nexus-ai-decorated-frame--latest" : ""
                       }`}
                     >
-                      {m.text}
+                      <div className="nexus-ai-decorated-inner p-4 text-[15.5px] leading-relaxed text-[#F8F1DC]" style={{ fontFamily: '"Times New Roman", Times, Georgia, serif', fontWeight: 700, fontSynthesisWeight: "none" }}>
+                        <div className="nexus-ai-ui-label mb-2.5 flex items-center justify-between border-b border-[#E8C97A]/25 pb-2">
+                          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C97A]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#E8C97A]" />
+                            KRYPTONIX AI
+                          </span>
+                          <span className="text-[10px] text-white/50">Online</span>
+                        </div>
+
+                        {intro.length > 0 && (
+                          <p className="mb-3 leading-relaxed text-white/90">
+                            {intro.join(" ")}
+                          </p>
+                        )}
+
+                        {sections.length > 0 ? (
+                          <div className="space-y-2.5">
+                            {sections.map((sec, sIdx) => (
+                              <div
+                                key={`${m.id}-s-${sIdx}`}
+                                className="rounded-xl border border-[#E8C97A]/20 border-l-2 border-l-[#E8C97A] bg-[#1c142b]/85 px-3.5 py-2.5"
+                              >
+                                {sec.heading && (
+                                  <div className="mb-1.5 text-sm font-bold tracking-wide text-[#F3D88C]">
+                                    {sec.heading}
+                                  </div>
+                                )}
+                                <ul className="space-y-1.5 text-[15px] leading-relaxed text-slate-100">
+                                  {sec.lines.map((line, lIdx) => (
+                                    <li key={`${m.id}-l-${lIdx}`} className="flex gap-2">
+                                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E8C97A]/80" />
+                                      <span>{line.replace(/^\d+\.\s*/, "")}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="whitespace-pre-wrap leading-relaxed text-slate-100">
+                            {cleanAiText(m.text)}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
               })
             )}
+
             {loading && (
-              <div className="text-xs text-[#E8C97A]/80">Thinking...</div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#C89B3C]/25 bg-[#161021] px-3.5 py-1.5 text-xs text-[#E8C97A]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#E8C97A]" />
+                Lurb is compiling brief...
+              </div>
             )}
           </div>
 

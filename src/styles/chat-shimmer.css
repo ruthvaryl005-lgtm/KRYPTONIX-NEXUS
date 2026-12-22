@@ -1,0 +1,59 @@
+@keyframes nexus-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes nexus-glitter {
+  0%, 100% {
+    opacity: 0.15;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25) rotate(45deg);
+  }
+}
+
+.nexus-chat-bubble-loading {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.85rem;
+  background: linear-gradient(
+    110deg,
+    #111521 20%,
+    #1e263d 42%,
+    #38bdf8 50%,
+    #a855f7 54%,
+    #1e263d 62%,
+    #111521 80%
+  );
+  background-size: 220% 100%;
+  animation: nexus-shimmer 1.8s ease-in-out infinite;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.nexus-glitter-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff 0%, #7dd3fc 55%, transparent 75%);
+  box-shadow: 0 0 8px rgba(192, 132, 252, 0.85);
+  animation: nexus-glitter 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.nexus-glitter-spark:nth-child(1) { top: 22%; left: 18%; animation-delay: 0s; }
+.nexus-glitter-spark:nth-child(2) { top: 65%; left: 48%; animation-delay: 0.35s; }
+.nexus-glitter-spark:nth-child(3) { top: 30%; left: 78%; animation-delay: 0.7s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nexus-chat-bubble-loading,
+  .nexus-glitter-spark {
+    animation: none;
+  }
+}

@@ -177,3 +177,126 @@ svg {
     0 0 24px rgba(56, 189, 248, 0.35),
     0 0 42px rgba(255, 95, 109, 0.3);
 }
+
+.nexus-ai-brief-font {
+  font-family: "Times New Roman", Times, Georgia, serif;
+}
+
+.nexus-ai-brief-frame {
+  position: relative;
+  border-radius: 1rem;
+  padding: 1.5px;
+  background: linear-gradient(
+    135deg,
+    rgba(246, 224, 158, 0.95) 0%,
+    rgba(200, 155, 60, 0.65) 28%,
+    rgba(126, 232, 250, 0.55) 52%,
+    rgba(216, 120, 255, 0.6) 76%,
+    rgba(232, 201, 122, 0.9) 100%
+  );
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(232, 201, 122, 0.16),
+    0 0 28px rgba(200, 155, 60, 0.18);
+}
+
+.nexus-ai-brief-frame--latest {
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.62),
+    0 0 26px rgba(232, 201, 122, 0.28),
+    0 0 44px rgba(126, 232, 250, 0.14);
+}
+
+.nexus-user-halo {
+  border-radius: 1.5rem;
+  border: 2px solid #c026d3;
+  background: #0d0814;
+  box-shadow:
+    0 0 18px rgba(192, 38, 211, 0.45),
+    inset 0 0 12px rgba(168, 85, 247, 0.2);
+}
+
+.nexus-ai-card {
+  border-radius: 1.5rem;
+  border: 1.5px solid rgba(192, 132, 252, 0.65);
+  background: linear-gradient(180deg, #1b0f2c 0%, #11091d 100%);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(147, 51, 234, 0.22);
+}
+
+.nexus-ai-serif {
+  font-family: "Times New Roman", Times, Georgia, serif;
+}
+
+.nexus-ai-card-shell {
+  border-radius: 1.5rem;
+  border: 1.5px solid rgba(192, 132, 252, 0.72);
+  background: linear-gradient(180deg, #1b0f2c 0%, #11091d 100%);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(147, 51, 234, 0.25);
+}
+
+.nexus-ai-serif-bold {
+  font-family: "Times New Roman", Times, Georgia, serif;
+  font-weight: 700;
+}
+
+.nexus-ai-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.75rem 0;
+}
+
+.nexus-ai-divider::before,
+.nexus-ai-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, rgba(192, 132, 252, 0.45), transparent);
+}
+
+/* KRYPTONIX_AI_DECORATED_FRAME */
+.nexus-ai-decorated-frame {
+  position: relative;
+  border-radius: 1.5rem;
+  padding: 2px;
+  background: linear-gradient(
+    135deg,
+    #f6e09e 0%,
+    #c89b3c 22%,
+    #a855f7 48%,
+    #38bdf8 72%,
+    #e8c97a 100%
+  );
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.72),
+    0 0 28px rgba(168, 85, 247, 0.28),
+    0 0 18px rgba(200, 155, 60, 0.24);
+}
+
+.nexus-ai-decorated-inner {
+  border-radius: calc(1.5rem - 2px);
+  background: linear-gradient(180deg, #1b0f2c 0%, #10081b 100%);
+  border: 1px solid rgba(232, 201, 122, 0.28);
+}
+
+.nexus-ai-tnr-bold,
+.nexus-ai-tnr-bold * {
+  font-family: "Times New Roman", Times, Georgia, serif !important;
+  font-weight: 700 !important;
+}
+
+.nexus-ai-ui-label {
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+  font-weight: 600 !important;
+}
+
+.nexus-ai-decorated-frame--latest {
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.78),
+    0 0 34px rgba(232, 201, 122, 0.35),
+    0 0 46px rgba(168, 85, 247, 0.32);
+}

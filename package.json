@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "contract:emit": "prisma contract emit"
+    "contract:emit": "prisma contract emit",
+    "dev:webpack": "next dev --webpack"
   },
   "dependencies": {
     "@prisma/client": "^7.10.1",

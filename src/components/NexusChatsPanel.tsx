@@ -25,9 +25,18 @@ function formatTime(iso?: string): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mm = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${hh}:${mm} UTC`;
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function cleanAiText(raw: string): string {
+  return raw
+    .split("\n")
+    .map((line) => line.replace(/^[#>*\s-]+/g, "").replace(/[*#`~]+/g, "").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 export function NexusChatsPanel({
@@ -451,23 +460,37 @@ export function NexusChatsPanel({
                     isSelf ? "items-end" : "items-start",
                   ].join(" ")}
                 >
-                  <div
-                    className={[
-                      "max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-lg sm:max-w-[70%]",
-                      isSelf
-                        ? `rounded-br-sm nexus-sent-rainbow text-white ${
-                            isShout ? "nexus-sent-rainbow--shout" : ""
-                          }`
-                        : "rounded-bl-sm border border-white/12 bg-[#161021]/90 text-slate-100",
-                    ].join(" ")}
-                  >
-                    {!isSelf && (
-                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#E8C97A]">
-                        {m.sender}
-                      </p>
+                    {isSelf ? (
+                      <div
+                        className={[
+                          "max-w-[82%] rounded-2xl rounded-br-sm px-4 py-2.5 text-sm leading-relaxed shadow-lg sm:max-w-[70%] nexus-sent-rainbow text-white",
+                          isShout ? "nexus-sent-rainbow--shout" : "",
+                        ].join(" ")}
+                      >
+                        <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                      </div>
+                    ) : (
+                      <div className="nexus-ai-decorated-frame w-full max-w-[92%] sm:max-w-[78%]">
+                        <div
+                          className="nexus-ai-decorated-inner p-4 text-[15.5px] leading-relaxed text-[#F8F1DC]"
+                          style={{
+                            fontFamily: '"Times New Roman", Times, Georgia, serif',
+                            fontWeight: 700,
+                            fontSynthesisWeight: "none",
+                          }}
+                        >
+                          <div className="nexus-ai-ui-label mb-2 flex items-center justify-between border-b border-[#E8C97A]/25 pb-1.5">
+                            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C97A]">
+                              ● KRYPTONIX AI
+                            </span>
+                            <span className="text-[10px] text-emerald-300/90">Online</span>
+                          </div>
+                          <p className="whitespace-pre-wrap break-words">
+                            {cleanAiText(m.body)}
+                          </p>
+                        </div>
+                      </div>
                     )}
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  </div>
                   <div className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-white/45">
                     <span suppressHydrationWarning>{formatTime(m.createdAt)}</span>
                     {isSelf && m.status && (
@@ -492,14 +515,14 @@ export function NexusChatsPanel({
         {/* Docked Composer */}
         <form
           onSubmit={handleSend}
-          className="border-t border-[#C89B3C]/20 bg-[#100a16]/90 p-3 backdrop-blur-xl sm:p-4"
+          className="border-t border-[#C89B3C]/20 bg-[#100a16]/90 px-2.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:px-4 sm:py-4"
         >
           <div className="mb-2 flex items-center justify-between text-[11px] text-white/60">
             <button
               type="button"
               onClick={() => setShoutMode((prev) => !prev)}
               className={[
-                "rounded-full border px-3 py-1 font-semibold transition",
+                "shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold tracking-wide transition sm:text-[11px]",
                 shoutMode
                   ? "border-[#E8C97A] bg-[#C89B3C]/20 text-[#E8C97A]"
                   : "border-white/15 bg-white/[0.03] text-white/60",
@@ -521,13 +544,13 @@ export function NexusChatsPanel({
                   handleSend(e);
                 }
               }}
-              placeholder={shoutMode ? "Shout something..." : "Write a message..."}
+              placeholder={shoutMode ? "  Shout something..." : "  Write a message..."}
               className="max-h-32 min-h-[44px] flex-1 resize-none rounded-2xl border border-white/15 bg-[#181124] px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-[#E8C97A] focus:outline-none"
             />
             <button
               type="submit"
               disabled={sending || !draft.trim()}
-              className="h-[44px] shrink-0 rounded-2xl bg-gradient-to-b from-[#E8C97A] via-[#C89B3C] to-[#8A621E] px-5 text-sm font-bold text-[#120E18] shadow-[0_8px_24px_rgba(200,155,60,0.28)] transition hover:brightness-105 disabled:opacity-45"
+              className="h-[44px] shrink-0 rounded-2xl bg-gradient-to-b from-[#E8C97A] via-[#C89B3C] to-[#8A621E] px-4 text-sm font-bold text-[#120E18] shadow-[0_8px_24px_rgba(200,155,60,0.28)] transition hover:brightness-105 disabled:opacity-45 sm:px-5"
             >
               {sending ? "..." : "Send"}
             </button>

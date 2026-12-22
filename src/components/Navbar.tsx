@@ -49,7 +49,7 @@ export default function Navbar() {
               aria-hidden="true"
             />
           </span>
-          <span className="truncate whitespace-nowrap text-[11px] font-semibold tracking-wider text-amber-100 sm:text-sm sm:tracking-widest">
+          <span className="hidden truncate whitespace-nowrap text-[11px] font-semibold tracking-wider text-amber-100 sm:inline sm:text-sm sm:tracking-widest">
             KRYPTONIX-NEXUS
           </span>
         </Link>
