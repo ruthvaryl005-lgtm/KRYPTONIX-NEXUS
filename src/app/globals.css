@@ -94,3 +94,43 @@ svg {
   max-width: 100%;
   height: auto;
 }
+
+@keyframes kryptonix-shimmer {
+  0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  25% { opacity: 0.45; }
+  55% { opacity: 0.15; }
+  100% { transform: translateX(240%) skewX(-18deg); opacity: 0; }
+}
+
+.kryptonix-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.kryptonix-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(251, 191, 36, 0.22),
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  animation: kryptonix-shimmer 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kryptonix-shimmer::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  100% { transform: translateX(240%) skewX(-20deg); }
+}
