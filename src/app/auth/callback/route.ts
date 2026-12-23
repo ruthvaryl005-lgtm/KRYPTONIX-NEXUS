@@ -13,6 +13,9 @@ export async function GET(request: Request) {
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`);
     }
+    return NextResponse.redirect(
+      `${origin}/login?error=auth_callback_failed&reason=${encodeURIComponent(error.message)}`
+    );
   }
 
   return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);

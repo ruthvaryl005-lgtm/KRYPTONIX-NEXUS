@@ -25,6 +25,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [oauthProvider, setOauthProvider] = useState<'google' | null>(null);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -67,6 +68,30 @@ export default function LoginPage() {
       setLoading(false);
     }
   }
+
+  async function handleOAuth(provider: 'google') {
+    setError(null);
+    setNotice(null);
+    setOauthProvider(provider);
+    try {
+      const supabase = createClient();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=/chats`,
+        },
+      });
+      if (oauthError) {
+        setError(oauthError.message);
+        setOauthProvider(null);
+      }
+    } catch {
+      setError('Unable to start Google sign-in. Please try again.');
+      setOauthProvider(null);
+    }
+  }
+
+  const busy = loading || oauthProvider !== null;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#060608] px-4 py-10 text-zinc-100 flex items-center justify-center">
@@ -114,6 +139,14 @@ export default function LoginPage() {
           </div>
 
           {/* Auth mode switcher */}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleOAuth('google')}
+            className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-zinc-950/90 px-3.5 py-2.5 text-sm font-medium text-amber-100 transition hover:border-amber-400/70 hover:bg-amber-400/10 disabled:opacity-60"
+          >
+            <span>{oauthProvider === 'google' ? 'Redirecting...' : 'Continue with Google'}</span>
+          </button>
           <div
             role="tablist"
             aria-label="Sign in method"
@@ -221,7 +254,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={busy}
               className="w-full rounded-xl py-2.5 text-sm font-semibold text-[#120e02] kx-gold-shimmer shadow-[0_0_24px_rgba(245,197,66,0.3)] transition hover:brightness-105 disabled:opacity-60"
             >
               {loading
