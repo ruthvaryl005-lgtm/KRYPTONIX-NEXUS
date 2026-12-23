@@ -63,18 +63,21 @@ async function main() {
           `
           INSERT INTO "Order" ("orderNumber", "status", "totalCents")
           VALUES ($1, $2, $3)
+          ON CONFLICT ("orderNumber") DO NOTHING
           RETURNING id;
           `,
           ['ORD-1001', 'PAID', totalCents]
         );
 
-        await client.query(
-          `
-          INSERT INTO "OrderItem" ("orderId", "productId", "quantity", "unitPriceCents")
-          VALUES ($1, $2, $3, $4);
-          `,
-          [orderRes.rows[0].id, product.id, qty, product.priceCents]
-        );
+        if (orderRes.rows[0]) {
+          await client.query(
+            `
+            INSERT INTO "OrderItem" ("orderId", "productId", "quantity", "unitPriceCents")
+            VALUES ($1, $2, $3, $4);
+            `,
+            [orderRes.rows[0].id, product.id, qty, product.priceCents]
+          );
+        }
       }
     }
 
