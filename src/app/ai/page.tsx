@@ -78,6 +78,22 @@ export default function AiAssistancePage() {
   const [shoutMode, setShoutMode] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  async function handleCopy(id: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+  }
 
   useEffect(() => {
     let active = true;
@@ -229,7 +245,17 @@ export default function AiAssistancePage() {
                             <span className="h-1.5 w-1.5 rounded-full bg-[#E8C97A]" />
                             KRYPTONIX AI
                           </span>
-                          <span className="text-[10px] text-white/50">Online</span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(m.id, m.text)}
+                              className="rounded-md border border-[#E8C97A]/35 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[#F3D88C] transition hover:border-[#E8C97A]/70 hover:bg-[#E8C97A]/10"
+                              aria-label="Copy AI reply"
+                            >
+                              {copiedId === m.id ? "Copied" : "Copy"}
+                            </button>
+                            <span className="text-[10px] text-white/50">Online</span>
+                          </div>
                         </div>
 
                         {intro.length > 0 && (
