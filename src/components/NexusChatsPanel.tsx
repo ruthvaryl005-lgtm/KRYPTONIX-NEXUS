@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { uploadNexusMedia } from "@/lib/nexusMedia";
 
 export type ChatThreadItem = {
   id: number;
@@ -19,6 +20,8 @@ export type ChatEntry = {
   createdAt?: string;
   status?: "sending" | "sent" | "delivered";
   shout?: boolean;
+  mediaUrl?: string | null;
+  mediaType?: string | null;
 };
 
 function formatTime(iso?: string): string {
@@ -154,6 +157,110 @@ export function NexusChatsPanel({
       setError("Network error creating chat room.");
     } finally {
       setCreatingRoom(false);
+    }
+  }
+
+  const [mediaUploading, setMediaUploading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function sendMediaMessage(kind: "video" | "audio", blobOrFile: File | Blob) {
+    setMediaUploading(true);
+    setError(null);
+    let targetThreadId = activeId;
+    const optimisticId = `tmp-${Date.now()}`;
+    try {
+      if (targetThreadId === null) {
+        const roomRes = await fetch("/api/chats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: kind === "video" ? "Video Clip" : "Voice Note" }),
+        });
+        const roomData = await roomRes.json();
+        if (!roomRes.ok) {
+          setError(roomData.error || "Could not start chat room.");
+          return;
+        }
+        targetThreadId = (roomData.thread ?? roomData).id;
+        setActiveId(targetThreadId);
+      }
+
+      const uploaded = await uploadNexusMedia(blobOrFile, kind);
+      const caption = shoutMode ? draft.trim().toUpperCase() : draft.trim();
+      setDraft("");
+
+      const optimistic: ChatEntry = {
+        id: optimisticId,
+        threadId: targetThreadId!,
+        sender: "You",
+        role: "self",
+        body: caption,
+        mediaUrl: uploaded.mediaUrl,
+        mediaType: uploaded.mediaType,
+        createdAt: new Date().toISOString(),
+        status: "sending",
+        shout: shoutMode,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+
+      const res = await fetch(`/api/chats/${targetThreadId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: caption,
+          mediaUrl: uploaded.mediaUrl,
+          mediaType: uploaded.mediaType,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to send media message.");
+        return;
+      }
+      if (data?.message) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === optimisticId ? { ...m, ...data.message, status: "sent" } : m))
+        );
+      }
+    } catch (err: any) {
+      setError(err?.message || "Media upload failed.");
+    } finally {
+      setMediaUploading(false);
+    }
+  }
+
+  async function handleVideoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await sendMediaMessage("video", file);
+  }
+
+  async function toggleVoiceNote() {
+    if (isRecording) {
+      recorderRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        void sendMediaMessage("audio", blob);
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+    } catch (err: any) {
+      setError(err?.message || "Microphone access denied.");
     }
   }
 

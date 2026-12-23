@@ -41,7 +41,7 @@ export async function GET(
 
     const msgRes = await client.query(
       `
-      SELECT "id", "threadId", "role", "content", "createdAt"
+      SELECT "id", "threadId", "role", "content", "media_url", "media_type", "createdAt"
       FROM "ChatMessage"
       WHERE "threadId" = $1
       ORDER BY "id" ASC
@@ -120,13 +120,26 @@ export async function POST(
       return NextResponse.json({ error: "Thread not found" }, { status: 404 });
     }
 
+    const mediaUrl =
+      typeof payload?.mediaUrl === "string" && payload.mediaUrl.trim()
+        ? payload.mediaUrl.trim()
+        : typeof payload?.media_url === "string" && payload.media_url.trim()
+          ? payload.media_url.trim()
+          : null;
+    const mediaType =
+      typeof payload?.mediaType === "string" && payload.mediaType.trim()
+        ? payload.mediaType.trim()
+        : typeof payload?.media_type === "string" && payload.media_type.trim()
+          ? payload.media_type.trim()
+          : null;
+
     const insertRes = await client.query(
       `
-      INSERT INTO "ChatMessage" ("threadId", "role", "content", "createdAt")
+      INSERT INTO "ChatMessage" ("threadId", "role", "content", "media_url", "media_type", "createdAt")
       VALUES ($1, $2, $3, NOW())
-      RETURNING "id", "threadId", "role", "content", "createdAt"
+      RETURNING "id", "threadId", "role", "content", "media_url", "media_type", "createdAt"
       `,
-      [threadId, role, text]
+      [threadId, role, text, mediaUrl, mediaType]
     );
 
     await client.query(
@@ -145,6 +158,8 @@ export async function POST(
           sender,
           role: row.role === "user" ? "self" : "member",
           body: row.content,
+          mediaUrl: row.media_url ?? null,
+          mediaType: row.media_type ?? null,
           createdAt: row.createdAt,
           status: "sent" as const,
         },
