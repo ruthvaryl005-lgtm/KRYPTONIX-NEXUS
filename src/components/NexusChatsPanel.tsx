@@ -649,19 +649,49 @@ export function NexusChatsPanel({
           onSubmit={handleSend}
           className="border-t border-[#C89B3C]/20 bg-[#100a16]/90 px-2.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:px-4 sm:py-4"
         >
-          <div className="mb-2 flex items-center justify-between text-[11px] text-white/60">
-            <button
-              type="button"
-              onClick={() => setShoutMode((prev) => !prev)}
-              className={[
-                "shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold tracking-wide transition sm:text-[11px]",
-                shoutMode
-                  ? "border-[#E8C97A] bg-[#C89B3C]/20 text-[#E8C97A]"
-                  : "border-white/15 bg-white/[0.03] text-white/60",
-              ].join(" ")}
-            >
-              {shoutMode ? "SHOUT + RAINBOW: ON" : "SHOUT: OFF"}
-            </button>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/60">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShoutMode((prev) => !prev)}
+                className={[
+                  "shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold tracking-wide transition sm:text-[11px]",
+                  shoutMode
+                    ? "border-[#E8C97A] bg-[#C89B3C]/20 text-[#E8C97A]"
+                    : "border-white/15 bg-white/[0.03] text-white/60",
+                ].join(" ")}
+              >
+                {shoutMode ? "SHOUT + RAINBOW: ON" : "SHOUT: OFF"}
+              </button>
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/*"
+                onChange={handleVideoChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => videoInputRef.current?.click()}
+                disabled={sending || mediaUploading || isRecording}
+                className="shrink-0 rounded-full border border-[#C89B3C]/40 bg-[#181124] px-2.5 py-1 text-[10px] font-semibold text-[#E8C97A] transition hover:border-[#E8C97A] disabled:opacity-45 sm:text-[11px]"
+              >
+                {mediaUploading ? "Uploading..." : "Video"}
+              </button>
+              <button
+                type="button"
+                onClick={toggleVoiceNote}
+                disabled={sending || mediaUploading}
+                className={[
+                  "shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition disabled:opacity-45 sm:text-[11px]",
+                  isRecording
+                    ? "animate-pulse border-rose-400/70 bg-rose-500/20 text-rose-200"
+                    : "border-[#C89B3C]/40 bg-[#181124] text-[#E8C97A] hover:border-[#E8C97A]",
+                ].join(" ")}
+              >
+                {isRecording ? "Stop Voice" : "Voice"}
+              </button>
+            </div>
             <span>{developerLabel}</span>
           </div>
 
