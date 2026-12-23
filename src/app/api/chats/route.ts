@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth/require-user";
 import { NextRequest, NextResponse } from "next/server";
 import { Pool } from "pg";
 
@@ -21,6 +22,9 @@ function cleanPreview(raw: unknown): string | null {
 }
 
 export async function GET() {
+  const { response: authError } = await requireUser();
+  if (authError) return authError;
+
   let client;
   try {
     client = await pool.connect();
@@ -66,6 +70,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const { response: authError } = await requireUser();
+  if (authError) return authError;
+
   let client;
   try {
     const body = await req.json().catch(() => ({}));
