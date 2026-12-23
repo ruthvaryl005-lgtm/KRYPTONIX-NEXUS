@@ -22,28 +22,11 @@ export default function Navbar() {
           className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2.5"
         >
           <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-400/40 bg-amber-500/10 shadow-[0_0_16px_rgba(251,191,36,0.2)] sm:h-9 sm:w-9">
-            <svg
-              viewBox="0 0 32 32"
-              className="h-4 w-4 text-amber-100 sm:h-5 sm:w-5"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                cx="16"
-                cy="16"
-                r="13.5"
-                stroke="currentColor"
-                strokeOpacity="0.35"
-                strokeWidth="1.2"
-              />
-              <path
-                d="M10 8.5V23.5M10 16L21.5 8.5M13.5 13.8L22 23.5"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <img
+              src="/logo-kryptonix.png"
+              alt="Kryptonix Nexus logo"
+              className="h-full w-full object-cover"
+            />
             <span
               className="kryptonix-glitter absolute inset-0"
               aria-hidden="true"

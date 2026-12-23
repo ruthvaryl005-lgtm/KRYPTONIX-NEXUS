@@ -122,6 +122,15 @@ export default function OverviewPage() {
 
   return (
     <main className="space-y-4">
+      <div className="mb-4 flex items-center justify-between">
+        <div className="kryptonix-shimmer relative inline-flex items-center gap-2 overflow-hidden rounded-full border border-[#E8C97A]/50 bg-[#15131D]/90 px-4 py-1.5 text-xs font-semibold tracking-wider text-[#BAE6FD] shadow-[0_0_18px_rgba(232,201,122,0.28)]">
+          <span className="text-[#E8C97A]">✦</span>
+          <span className="bg-gradient-to-r from-[#E2E8F0] via-[#E8C97A] to-[#BAE6FD] bg-clip-text text-transparent">
+            Developed by Nappier Girl
+          </span>
+          <span className="text-[#BAE6FD]">✦</span>
+        </div>
+      </div>
       <Link
         href="/pos"
         className="group relative block rounded-2xl p-[1px] bg-gradient-to-r from-[#9E7328] via-[#E8C97A] to-[#7DD3FC] shadow-[0_10px_28px_rgba(0,0,0,0.7)] active:scale-[0.99] transition-transform"
