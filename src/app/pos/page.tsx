@@ -1,5 +1,6 @@
 "use client";
 
+import { SignOutButton } from "@/components/auth/SignOutButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PosCartSheet,
@@ -91,6 +92,7 @@ export default function PosPage() {
           >
             Refresh
           </button>
+            <SignOutButton />
         </header>
 
         <input
