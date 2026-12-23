@@ -1,5 +1,6 @@
 "use client";
 
+import { SignOutButton } from "@/components/auth/SignOutButton";
 import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 
@@ -168,6 +169,7 @@ export default function AiAssistancePage() {
               </p>
               <h1 className="text-base font-bold text-white">Lurb AI Assistant</h1>
             </div>
+            <SignOutButton />
           </header>
 
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">

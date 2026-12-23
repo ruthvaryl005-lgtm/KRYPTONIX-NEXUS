@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth/require-user";
 import { NextResponse } from "next/server";
 import {
   createOrder,
@@ -13,10 +14,16 @@ function normalizePaymentMethod(raw?: string): PaymentMethod {
 }
 
 export async function GET() {
+  const { response: authError } = await requireUser();
+  if (authError) return authError;
+
   return NextResponse.json({ orders: listOrders() });
 }
 
 export async function POST(request: Request) {
+  const { response: authError } = await requireUser();
+  if (authError) return authError;
+
   try {
     const body = (await request.json()) as {
       items?: OrderItemInput[];
