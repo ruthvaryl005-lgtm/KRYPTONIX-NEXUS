@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth/require-user";
 import { NextResponse } from "next/server";
 import { setOrderCheckoutRequest } from "@/lib/pos-store";
 
@@ -12,6 +13,9 @@ function normalizeKenyanPhone(raw: string): string | null {
 }
 
 export async function POST(req: Request) {
+  const { response: authError } = await requireUser();
+  if (authError) return authError;
+
   try {
     const { orderId, phone, amountKes } = await req.json();
     const partyA = normalizeKenyanPhone(String(phone ?? ""));

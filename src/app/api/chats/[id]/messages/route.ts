@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth/require-user";
 import { NextRequest, NextResponse } from "next/server";
 import { Pool } from "pg";
 
@@ -18,6 +19,9 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const { response: authError } = await requireUser();
+  if (authError) return authError;
+
   let client;
   try {
     const { id: rawId } = await context.params;
@@ -70,6 +74,9 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const { response: authError } = await requireUser();
+  if (authError) return authError;
+
   let client;
   try {
     const { id: rawId } = await context.params;
