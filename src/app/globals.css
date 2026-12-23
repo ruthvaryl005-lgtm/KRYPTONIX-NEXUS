@@ -300,3 +300,49 @@ svg {
     0 0 34px rgba(232, 201, 122, 0.35),
     0 0 46px rgba(168, 85, 247, 0.32);
 }
+
+/* Kryptonix Nexus — Gold & Obsidian Auth Effects */
+@keyframes kx-shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes kx-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.8); }
+  50% { opacity: 0.9; transform: scale(1.25); }
+}
+
+@keyframes kx-glow-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.7; }
+}
+
+.kx-gold-shimmer {
+  background: linear-gradient(
+    90deg,
+    #d4af37 0%,
+    #fff1b8 35%,
+    #f5d061 50%,
+    #d4af37 75%,
+    #aa820a 100%
+  );
+  background-size: 200% auto;
+  animation: kx-shimmer 4s linear infinite;
+}
+
+.kx-gold-text {
+  background: linear-gradient(90deg, #c9a227, #fff2b2, #f5c542, #c9a227);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: kx-shimmer 5s linear infinite;
+}
+
+.kx-sparkle {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff6cc 0%, #f5c542 45%, transparent 75%);
+  animation: kx-twinkle var(--dur, 3.2s) ease-in-out var(--delay, 0s) infinite;
+  pointer-events: none;
+}
