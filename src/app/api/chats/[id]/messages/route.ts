@@ -55,6 +55,8 @@ export async function GET(
       sender: row.role === "user" ? "You" : "Member",
       role: row.role === "user" ? "self" : "member",
       body: row.content,
+      mediaUrl: row.media_url ?? null,
+      mediaType: row.media_type ?? null,
       createdAt: row.createdAt,
       status: "sent" as const,
     }));
@@ -86,19 +88,32 @@ export async function POST(
     }
 
     const payload = await req.json().catch(() => ({}));
-    const text =
+    const rawText =
       typeof payload?.body === "string"
         ? payload.body.trim()
         : typeof payload?.content === "string"
           ? payload.content.trim()
           : "";
+    const mediaUrl =
+      typeof payload?.mediaUrl === "string" && payload.mediaUrl.trim()
+        ? payload.mediaUrl.trim()
+        : typeof payload?.media_url === "string" && payload.media_url.trim()
+          ? payload.media_url.trim()
+          : null;
+    const mediaType =
+      typeof payload?.mediaType === "string" && payload.mediaType.trim()
+        ? payload.mediaType.trim()
+        : typeof payload?.media_type === "string" && payload.media_type.trim()
+          ? payload.media_type.trim()
+          : null;
 
-    if (!text) {
+    if (!rawText && !mediaUrl) {
       return NextResponse.json(
         { error: "Message body is required" },
         { status: 400 }
       );
     }
+    const text = rawText;
 
     const role = payload?.role === "member" ? "assistant" : "user";
     const sender =
@@ -136,7 +151,7 @@ export async function POST(
     const insertRes = await client.query(
       `
       INSERT INTO "ChatMessage" ("threadId", "role", "content", "media_url", "media_type", "createdAt")
-      VALUES ($1, $2, $3, NOW())
+      VALUES ($1, $2, $3, $4, $5, NOW())
       RETURNING "id", "threadId", "role", "content", "media_url", "media_type", "createdAt"
       `,
       [threadId, role, text, mediaUrl, mediaType]
