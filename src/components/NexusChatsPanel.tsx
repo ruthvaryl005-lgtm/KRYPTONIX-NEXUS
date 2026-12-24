@@ -54,7 +54,7 @@ export function NexusChatsPanel({
   const [activeId, setActiveId] = useState<number | null>(initialThreadId);
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [draft, setDraft] = useState("");
-  const [shoutMode, setShoutMode] = useState(true);
+  const [shoutMode, setShoutMode] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [loadingThreads, setLoadingThreads] = useState(true);
@@ -209,7 +209,7 @@ export function NexusChatsPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text: caption,
+          body: caption,
           mediaUrl: uploaded.mediaUrl,
           mediaType: uploaded.mediaType,
         }),
