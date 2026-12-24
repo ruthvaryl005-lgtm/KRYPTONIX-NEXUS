@@ -13,6 +13,7 @@ function normalizeKenyanPhone(raw: string): string | null {
 }
 
 export async function POST(req: Request) {
+  if (process.env.NODE_ENV === 'production') return NextResponse.json({ error: 'Payments disabled pending secure callback verification.' }, { status: 503 });
   const { response: authError } = await requireUser();
   if (authError) return authError;
 
