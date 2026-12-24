@@ -1,0 +1,9 @@
+'use client';
+import { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+export default function ResetPassword(){
+ const [password,setPassword]=useState('');const [confirm,setConfirm]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);const router=useRouter();
+ async function submit(e:FormEvent){e.preventDefault();if(password!==confirm){setMessage('Passwords do not match.');return;}setBusy(true);setMessage('');try{const {error}=await createClient().auth.updateUser({password});if(error)throw error;router.replace('/chats');router.refresh();}catch{setMessage('Unable to update password. Please request a new reset link.');}finally{setBusy(false);}}
+ return <main className="min-h-screen bg-[#060608] text-amber-100 flex items-center justify-center px-4"><form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border border-amber-500/30 bg-zinc-950 p-7"><h1 className="text-2xl font-bold">Choose a new password</h1><label htmlFor="password">New password</label><input className="w-full rounded-xl border border-amber-500/30 bg-zinc-950 px-4 py-3 text-white" id="password" type="password" minLength={8} autoComplete="new-password" required value={password} onChange={e=>setPassword(e.target.value)}/><label htmlFor="confirm">Confirm password</label><input className="w-full rounded-xl border border-amber-500/30 bg-zinc-950 px-4 py-3 text-white" id="confirm" type="password" minLength={8} autoComplete="new-password" required value={confirm} onChange={e=>setConfirm(e.target.value)}/><button className="w-full rounded-xl bg-amber-400 px-4 py-3 font-semibold text-black disabled:opacity-50" disabled={busy}>{busy?'Saving…':'Save password'}</button><p role="status">{message}</p></form></main>;
+}
