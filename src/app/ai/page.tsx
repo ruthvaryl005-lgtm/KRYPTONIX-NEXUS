@@ -66,9 +66,9 @@ function parseAssistantSections(raw: string): {
 }
 
 const STARTERS = [
-  "Low stock alert",
-  "VAT breakdown (16%)",
-  "Recent orders summary",
+  "Build a startup strategy",
+  "How can I improve cash flow?",
+  "Create a marketing plan",
 ];
 
 export default function AiAssistancePage() {
@@ -141,7 +141,7 @@ export default function AiAssistancePage() {
       const res = await fetch("/api/ai/copilot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: finalPrompt, threadId }),
+        body: JSON.stringify({ prompt: finalPrompt, history: messages.slice(-12).map(m => ({ role: m.role, text: m.text })) }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -166,7 +166,7 @@ export default function AiAssistancePage() {
         { id: `a-${Date.now()}`, role: "assistant", text: reply },
       ]);
     } catch {
-      setError("Network error talking to Lurb AI Assistant.");
+      setError("Network error talking to KRYPTONIX NEXUS AI.");
     } finally {
       setLoading(false);
     }
@@ -181,9 +181,9 @@ export default function AiAssistancePage() {
           <header className="flex items-center justify-between border-b border-[#C89B3C]/20 bg-[#120c19]/85 px-4 py-3">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#E8C97A]">
-                Inventory &amp; Ops Copilot
+                Business Intelligence Copilot
               </p>
-              <h1 className="text-base font-bold text-white">Lurb AI Assistant</h1>
+              <h1 className="text-base font-bold text-white">KRYPTONIX NEXUS AI</h1>
             </div>
             <SignOutButton />
           </header>
@@ -195,7 +195,7 @@ export default function AiAssistancePage() {
                   Ready
                 </p>
                 <p className="mt-2 text-sm text-white/75">
-                  Ask about stock levels, SKUs, VAT math, or daily orders.
+                  Ask about strategy, marketing, finance, technology, or operations.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {STARTERS.map((chip) => (
@@ -302,7 +302,7 @@ export default function AiAssistancePage() {
             {loading && (
               <div className="inline-flex items-center gap-2 rounded-full border border-[#C89B3C]/25 bg-[#161021] px-3.5 py-1.5 text-xs text-[#E8C97A]">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-[#E8C97A]" />
-                Lurb is compiling brief...
+                KRYPTONIX is preparing your reply...
               </div>
             )}
           </div>
@@ -343,7 +343,7 @@ export default function AiAssistancePage() {
                 placeholder={
                   shoutMode
                     ? "Shout a Copilot prompt..."
-                    : "Ask about stock, VAT, or orders..."
+                    : "Ask KRYPTONIX anything about business..."
                 }
                 className="min-h-[44px] flex-1 rounded-2xl border border-white/15 bg-[#181124] px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-[#E8C97A] focus:outline-none"
               />
