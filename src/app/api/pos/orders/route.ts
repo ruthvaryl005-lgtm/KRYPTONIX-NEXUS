@@ -14,6 +14,7 @@ function normalizePaymentMethod(raw?: string): PaymentMethod {
 }
 
 export async function GET() {
+  if (process.env.NODE_ENV === 'production') return NextResponse.json({ error: 'Temporarily unavailable pending tenant isolation.' }, { status: 503 });
   const { response: authError } = await requireUser();
   if (authError) return authError;
 
@@ -21,6 +22,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (process.env.NODE_ENV === 'production') return NextResponse.json({ error: 'Temporarily unavailable pending tenant isolation.' }, { status: 503 });
   const { response: authError } = await requireUser();
   if (authError) return authError;
 
