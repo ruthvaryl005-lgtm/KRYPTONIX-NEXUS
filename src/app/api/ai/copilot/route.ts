@@ -30,9 +30,13 @@ Identity: KRYPTONIX NEXUS AI — Intelligent Business. Smarter Decisions.
 `;
 
 type Turn = { role: "user" | "assistant"; text: string };
+const state = globalThis as typeof globalThis & { __nexusAiRate?: Map<string, { count: number; until: number }> };
+const rate = state.__nexusAiRate ??= new Map();
+function allowed(id: string) { const now = Date.now(); if (rate.size > 10000) for (const [k,v] of rate) if (v.until <= now) rate.delete(k); const v = rate.get(id); if (!v || v.until <= now) { rate.set(id,{count:1,until:now+60000}); return true; } if (v.count >= 12) return false; v.count++; return true; }
 export async function POST(req: NextRequest) {
-  const { response: authError } = await requireUser();
+  const { user, response: authError } = await requireUser();
   if (authError) return authError;
+  if (!user || !allowed(user.id)) return NextResponse.json({ error: 'Too many requests. Please try again shortly.' }, { status: 429, headers: { 'Retry-After': '60' } });
   try {
     const body = await req.json();
     const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
@@ -56,7 +60,7 @@ export async function POST(req: NextRequest) {
     if (!reply) return NextResponse.json({ error: "AI returned no response. Please try again." }, { status: 502 });
     return NextResponse.json({ reply, model });
   } catch (err) {
-    console.error("Copilot error", err);
+    console.error("Copilot request failed");
     return NextResponse.json({ error: "Unable to complete the AI request. Please try again." }, { status: 500 });
   }
 }
