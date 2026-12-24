@@ -123,11 +123,7 @@ export async function POST(req: NextRequest) {
         temperature: 0.2,
         max_tokens: Number(process.env.COPILOT_MAX_TOKENS) || 600,
         messages: [
-          {
-            role: "system",
-            content:
-              "You are the Kryptonix-Nexus inventory & POS copilot. Answer concisely using KES and only the provided JSON snapshot. Flag low-stock SKUs, VAT math, and order trends clearly.",
-          },
+          { role: "system", content: BUSINESS_SYSTEM_PROMPT },
           {
             role: "user",
             content: `Snapshot: ${contextPayload}\n\nQuestion: ${prompt.trim()}`,
