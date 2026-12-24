@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const tokenHash = url.searchParams.get('token_hash');
   const type = url.searchParams.get('type') as EmailOtpType | null;
   const rawNext = url.searchParams.get('next') || '/chats';
-  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\') ? rawNext : '/chats';
+  const next = ['/chats', '/reset-password'].includes(rawNext) ? rawNext : '/chats';
   const supabase = await createClient();
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
