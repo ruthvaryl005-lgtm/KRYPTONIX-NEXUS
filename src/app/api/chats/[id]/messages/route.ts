@@ -135,18 +135,7 @@ export async function POST(
       return NextResponse.json({ error: "Thread not found" }, { status: 404 });
     }
 
-    const mediaUrl =
-      typeof payload?.mediaUrl === "string" && payload.mediaUrl.trim()
-        ? payload.mediaUrl.trim()
-        : typeof payload?.media_url === "string" && payload.media_url.trim()
-          ? payload.media_url.trim()
-          : null;
-    const mediaType =
-      typeof payload?.mediaType === "string" && payload.mediaType.trim()
-        ? payload.mediaType.trim()
-        : typeof payload?.media_type === "string" && payload.media_type.trim()
-          ? payload.media_type.trim()
-          : null;
+
 
     const insertRes = await client.query(
       `
