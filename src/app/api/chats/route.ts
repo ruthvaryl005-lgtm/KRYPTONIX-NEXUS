@@ -61,7 +61,7 @@ export async function GET() {
     return NextResponse.json({ threads });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to load chats" },
+      { error: "Failed to load chats" },
       { status: 500 }
     );
   } finally {
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ thread: res.rows[0] }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to create chat" },
+      { error: "Failed to create chat" },
       { status: 500 }
     );
   } finally {
