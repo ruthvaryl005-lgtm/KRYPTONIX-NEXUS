@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -24,6 +24,11 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('error')) setError('This sign-in link is invalid or expired. Please request a new one.');
+  }, []);
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
@@ -46,6 +51,10 @@ export default function SignupPage() {
         return;
       }
 
+      if (data.user && !data.session && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setError('Unable to create this account. If you already registered, sign in instead.');
+        return;
+      }
       if (data.session) {
         router.replace('/chats');
         router.refresh();
@@ -187,11 +196,11 @@ export default function SignupPage() {
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
-                  minLength={6}
+                  minLength={8}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Min. 6 characters"
+                  placeholder="Min. 8 characters"
                   className="w-full rounded-xl border border-amber-500/25 bg-zinc-950/90 px-3.5 py-2.5 pr-16 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/25 focus:outline-none"
                 />
                 <button
