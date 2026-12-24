@@ -64,7 +64,7 @@ export async function GET(
     return NextResponse.json({ thread: threadRes.rows[0], messages });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to load messages" },
+      { error: "Failed to load messages" },
       { status: 500 }
     );
   } finally {
@@ -175,7 +175,7 @@ export async function POST(
       // ignore rollback failure
     }
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to save message" },
+      { error: "Failed to save message" },
       { status: 500 }
     );
   } finally {
