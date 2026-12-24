@@ -1,11 +1,4 @@
-import { requireUser } from "@/lib/auth/require-user";
-import { NextResponse } from "next/server";
-import { listProducts } from "@/lib/pos-store";
-
-export async function GET() {
-  if (process.env.NODE_ENV === 'production') return NextResponse.json({ error: 'Temporarily unavailable pending tenant isolation.' }, { status: 503 });
-  const { response: authError } = await requireUser();
-  if (authError) return authError;
-
-  return NextResponse.json({ products: listProducts() });
-}
+import {createClient} from "@/lib/supabase/server";
+import {NextRequest,NextResponse as R} from "next/server";
+export async function GET(req:NextRequest){const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)return R.json({error:"Unauthorized"},{status:401});const store=req.nextUrl.searchParams.get("storeId");if(!store)return R.json({error:"storeId required"},{status:400});const {data,error}=await db.from("nexus_pos_products").select("id,sku,name,price_cents,stock,active").eq("store_id",store).eq("active",true).limit(200);return R.json(error?{error:"Failed to load products"}:{products:data},{status:error?400:200});}
+export async function POST(req:NextRequest){if(req.headers.get("origin")&&req.headers.get("origin")!==req.nextUrl.origin)return R.json({error:"Forbidden"},{status:403});const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)return R.json({error:"Unauthorized"},{status:401});const b=await req.json().catch(()=>null);if(!b)return R.json({error:"Invalid body"},{status:400});const {data,error}=await db.rpc("nexus_create_product",{p_store:b.storeId,p_sku:b.sku,p_name:b.name,p_price:b.priceCents,p_stock:b.stock});return R.json(error?{error:"Invalid product or unauthorized"}:{product:data},{status:error?400:201});}
