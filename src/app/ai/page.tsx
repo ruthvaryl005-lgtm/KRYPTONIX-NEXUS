@@ -72,10 +72,10 @@ const STARTERS = [
 ];
 
 export default function AiAssistancePage() {
-  const [threadId, setThreadId] = useState<number | null>(1);
+  const [threadId, setThreadId] = useState<number | null>(null);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [input, setInput] = useState("");
-  const [shoutMode, setShoutMode] = useState(true);
+  const [shoutMode, setShoutMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -111,7 +111,7 @@ export default function AiAssistancePage() {
             text: String(row.content ?? ""),
           })
         );
-        setMessages(mapped);
+        if (threadId !== null) setMessages(mapped);
       } catch {
         // Keep UI usable if initial history fetch fails
       }
@@ -120,7 +120,7 @@ export default function AiAssistancePage() {
     return () => {
       active = false;
     };
-  }, [threadId]);
+  }, []);
 
   async function sendPrompt(promptText: string) {
     const raw = promptText.trim();
