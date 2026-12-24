@@ -1,28 +1,17 @@
-import { createClient } from "@/lib/supabase/server";
-import { NextRequest, NextResponse } from "next/server";
-const fail=(error:string,status:number)=>NextResponse.json({error},{status});
-const parseId=(raw:string)=>/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
-const map=(m:{id:number;thread_id:number;role:string;content:string;created_at:string})=>({id:m.id,threadId:m.thread_id,sender:m.role==="user"?"You":"Assistant",role:m.role==="user"?"self":"member",body:m.content,mediaUrl:null,mediaType:null,createdAt:m.created_at,status:"sent" as const});
-export async function GET(_req:NextRequest,ctx:{params:Promise<{id:string}>}){
- const id=parseId((await ctx.params).id); if(!id)return fail("Invalid thread id",400);
- const db=await createClient(); const {data:{user}}=await db.auth.getUser(); if(!user)return fail("Unauthorized",401);
- const {data:thread,error:e}=await db.from("nexus_chat_threads").select("id,title").eq("id",id).maybeSingle();
- if(e)return fail("Failed to load thread",500); if(!thread)return fail("Thread not found",404);
- const {data,error}=await db.from("nexus_chat_messages").select("id,thread_id,role,content,created_at").eq("thread_id",id).order("id",{ascending:true}).limit(200);
- if(error)return fail("Failed to load messages",500);
- return NextResponse.json({thread,messages:(data??[]).map(map)});
-}
-export async function POST(req:NextRequest,ctx:{params:Promise<{id:string}>}){
- if(req.headers.get("origin")&&req.headers.get("origin")!==req.nextUrl.origin)return fail("Forbidden",403);
- const id=parseId((await ctx.params).id); if(!id)return fail("Invalid thread id",400);
- const db=await createClient(); const {data:{user}}=await db.auth.getUser(); if(!user)return fail("Unauthorized",401);
- const p=await req.json().catch(()=>null);
- if(p?.role==="member"||p?.role==="assistant"||p?.mediaUrl||p?.media_url)return fail("Only text user messages are supported",400);
- const text=typeof p?.body==="string"?p.body.trim():typeof p?.content==="string"?p.content.trim():"";
- if(!text||text.length>8000)return fail("Invalid message",400);
- const {data:thread,error:e}=await db.from("nexus_chat_threads").select("id").eq("id",id).maybeSingle();
- if(e)return fail("Failed to load thread",500); if(!thread)return fail("Thread not found",404);
- const {data,error}=await db.from("nexus_chat_messages").insert({thread_id:id,role:"user",content:text}).select("id,thread_id,role,content,created_at").single();
- if(error)return fail("Failed to save message",500);
- return NextResponse.json({message:map(data)},{status:201});
-}
+import {createClient} from "@/lib/supabase/server";
+import {createClient as adminClient} from "@supabase/supabase-js";
+import {NextRequest,NextResponse as R} from "next/server";
+const bucket="nexus-chat-media";
+const fail=(error:string,status:number)=>R.json({error},{status});
+const idOf=(s:string)=>/^\d+$/.test(s)&&Number.isSafeInteger(+s)&&+s>0?+s:0;
+const fields="id,thread_id,role,content,created_at,media_path,media_type";
+async function map(db:Awaited<ReturnType<typeof createClient>>,m:{id:number;thread_id:number;role:string;content:string;created_at:string;media_path:string|null;media_type:string|null}){const signed=m.media_path?await db.storage.from(bucket).createSignedUrl(m.media_path,300):null;return {id:m.id,threadId:m.thread_id,sender:m.role==="user"?"You":"Assistant",role:m.role==="user"?"self":"member",body:m.content,mediaUrl:signed?.data?.signedUrl??null,mediaType:m.media_type,createdAt:m.created_at,status:"sent"};}
+export async function GET(_req:NextRequest,ctx:{params:Promise<{id:string}>}){const id=idOf((await ctx.params).id);if(!id)return fail("Invalid id",400);const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)return fail("Unauthorized",401);const {data:thread}=await db.from("nexus_chat_threads").select("id,title").eq("id",id).maybeSingle();if(!thread)return fail("Not found",404);const {data,error}=await db.from("nexus_chat_messages").select(fields).eq("thread_id",id).order("id").limit(200);if(error)return fail("Load failed",500);return R.json({thread,messages:await Promise.all((data??[]).map(m=>map(db,m)))});}
+export async function POST(req:NextRequest,ctx:{params:Promise<{id:string}>}){if(req.headers.get("origin")&&req.headers.get("origin")!==req.nextUrl.origin)return fail("Forbidden",403);const id=idOf((await ctx.params).id);if(!id)return fail("Invalid id",400);const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)return fail("Unauthorized",401);const {data:thread}=await db.from("nexus_chat_threads").select("id").eq("id",id).maybeSingle();if(!thread)return fail("Not found",404);
+let text="",path:string|null=null,type:string|null=null;
+if(req.headers.get("content-type")?.startsWith("multipart/form-data")){if(Number(req.headers.get("content-length")??0)>5500000)return fail("File too large",413);const form=await req.formData();const f=form.get("file");const caption=form.get("body");text=typeof caption==="string"?caption.trim():"";if(!(f instanceof File)||f.size>5242880||f.size===0||!["image/jpeg","image/png","image/webp","application/pdf"].includes(f.type))return fail("Invalid file",400);const bytes=new Uint8Array(await f.arrayBuffer());const valid=f.type==="image/jpeg"?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:f.type==="image/png"?[137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n):f.type==="image/webp"?new TextDecoder().decode(bytes.slice(0,4))==="RIFF"&&new TextDecoder().decode(bytes.slice(8,12))==="WEBP":new TextDecoder().decode(bytes.slice(0,5))==="%PDF-";if(!valid)return fail("Invalid file signature",400);type=f.type;path=user.id+"/"+crypto.randomUUID();const up=await db.storage.from(bucket).upload(path,bytes,{contentType:type,upsert:false});if(up.error)return fail("Upload failed",500);
+}else{const b=await req.json().catch(()=>null);if(b?.role==="assistant"||b?.role==="member"||b?.mediaUrl||b?.media_path)return fail("Invalid message",400);text=typeof b?.body==="string"?b.body.trim():typeof b?.content==="string"?b.content.trim():"";}
+if((!text&&!path)||text.length>8000){if(path)await db.storage.from(bucket).remove([path]);return fail("Invalid message",400);}const {data,error}=await db.from("nexus_chat_messages").insert({thread_id:id,role:"user",content:text||"Attachment",media_path:path,media_type:type}).select(fields).single();if(error){if(path)await db.storage.from(bucket).remove([path]);return fail("Save failed",500);}
+const api=process.env.GEMINI_API_KEY;const secret=process.env.SUPABASE_SERVICE_ROLE_KEY;const url=process.env.NEXT_PUBLIC_SUPABASE_URL;let assistant=null;
+if(api&&secret&&url){try{const resp=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":api},body:JSON.stringify({contents:[{role:"user",parts:[{text:text||"An attachment was uploaded. Do not claim to have inspected it unless its content is available."}]}],generationConfig:{maxOutputTokens:1024}}),signal:AbortSignal.timeout(20000)});if(resp.ok){const result=await resp.json();const answer=result?.candidates?.[0]?.content?.parts?.map((x:{text?:string})=>x.text??"").join("").trim().slice(0,8000);if(answer){const admin=adminClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});const {data:a,error:e}=await admin.from("nexus_chat_messages").insert({thread_id:id,role:"assistant",content:answer}).select(fields).single();if(!e)assistant=await map(db,a);}}}catch{/* User message remains saved; AI can be retried separately. */}}
+return R.json({message:await map(db,data),assistant,assistantPending:!assistant},{status:201});}
