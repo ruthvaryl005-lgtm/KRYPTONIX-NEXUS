@@ -19,6 +19,7 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (process.env.NODE_ENV === 'production') return NextResponse.json({ error: 'Temporarily unavailable pending tenant isolation.' }, { status: 503 });
   const { response: authError } = await requireUser();
   if (authError) return authError;
 
@@ -76,6 +77,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (process.env.NODE_ENV === 'production') return NextResponse.json({ error: 'Temporarily unavailable pending tenant isolation.' }, { status: 503 });
   const { response: authError } = await requireUser();
   if (authError) return authError;
 
