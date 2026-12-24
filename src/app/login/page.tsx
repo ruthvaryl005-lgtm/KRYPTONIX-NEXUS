@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -26,6 +26,11 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [oauthProvider, setOauthProvider] = useState<'google' | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('error')) setError('This sign-in link is invalid or expired. Please request a new one.');
+  }, []);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -54,13 +59,14 @@ export default function LoginPage() {
           email: normalizedEmail,
           options: {
             emailRedirectTo: `${origin}/auth/callback?next=/chats`,
+            shouldCreateUser: false,
           },
         });
         if (otpError) {
           setError(otpError.message);
           return;
         }
-        setNotice('Magic link sent. Check your email to finish signing in.');
+        setNotice('If an account exists for this email, check your inbox for the sign-in link.');
       }
     } catch {
       setError('Unable to reach authentication service. Please try again.');
@@ -266,6 +272,7 @@ export default function LoginPage() {
                   : 'Send magic link'}
             </button>
           </form>
+          <p className="mt-3 text-right text-sm"><Link href="/forgot-password" className="text-amber-300 hover:underline">Forgot password?</Link></p>
 
           <p className="mt-6 text-center text-sm text-zinc-400">
             Don&apos;t have an account?{' '}
