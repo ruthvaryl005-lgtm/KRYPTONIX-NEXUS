@@ -39,6 +39,13 @@ export async function middleware(request: NextRequest) {
     },
   });
 
+  // Preserve refreshed auth cookies when returning a redirect instead of NextResponse.next().
+  function redirectWithCookies(url: URL) {
+    const response = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach(cookie => response.cookies.set(cookie));
+    return response;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -46,13 +53,13 @@ export async function middleware(request: NextRequest) {
   if (!user && !isAuthPage && !isApiRoute) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    return NextResponse.redirect(url);
+    return redirectWithCookies(url);
   }
 
   if (user && (pathname === '/login' || pathname === '/signup')) {
     const url = request.nextUrl.clone();
     url.pathname = '/chats';
-    return NextResponse.redirect(url);
+    return redirectWithCookies(url);
   }
 
   return supabaseResponse;
