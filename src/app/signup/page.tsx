@@ -47,7 +47,12 @@ export default function SignupPage() {
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        const code = 'code' in signUpError ? signUpError.code : undefined;
+        if (signUpError.status === 429 || code === 'over_email_send_rate_limit' || signUpError.message.toLowerCase().includes('email rate limit')) {
+          setError('Too many confirmation emails were requested. Please wait before trying again. If you already registered, check your inbox or sign in.');
+        } else {
+          setError(signUpError.message);
+        }
         return;
       }
 
