@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 export type CartProduct = {
   id: string;
@@ -35,6 +35,7 @@ export type SettledOrder = {
 };
 
 type Props = {
+  storeId: string | null;
   cart: CartLine[];
   onUpdateQty: (productId: string, nextQty: number) => void;
   onClearCart: () => void;
@@ -48,6 +49,7 @@ function formatKesFromCents(cents: number) {
 }
 
 export function PosCartSheet({
+  storeId,
   cart,
   onUpdateQty,
   onClearCart,
@@ -55,16 +57,10 @@ export function PosCartSheet({
   taxRate = 0.16,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("MPESA");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SettledOrder | null>(null);
-  const [phone, setPhone] = useState("");
-  const [pendingMpesa, setPendingMpesa] = useState<{
-    orderId: string;
-    checkoutRequestId: string;
-    message: string;
-  } | null>(null);
 
   const totals = useMemo(() => {
     const count = cart.reduce((sum, line) => sum + line.quantity, 0);
@@ -78,64 +74,18 @@ export function PosCartSheet({
   }, [cart, taxRate]);
 
 
-  useEffect(() => {
-    if (!pendingMpesa) return;
-    let cancelled = false;
-    let ticks = 0;
-
-    const timer = setInterval(async () => {
-      ticks += 1;
-      try {
-        const res = await fetch("/api/pos/orders", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          orders?: Array<SettledOrder & { id: string; status?: string }>;
-        };
-        const match = data.orders?.find((o) => o.id === pendingMpesa.orderId);
-        if (!match || cancelled) return;
-
-        if (match.status === "PAID") {
-          clearInterval(timer);
-          const settled: SettledOrder = { ...match, paymentMethod: "MPESA" };
-          setPendingMpesa(null);
-          setReceipt(settled);
-          onClearCart();
-          onOrderSettled(settled);
-        } else if (match.status === "FAILED") {
-          clearInterval(timer);
-          setPendingMpesa(null);
-          setError("M-Pesa payment was cancelled or failed.");
-        } else if (ticks >= 20) {
-          clearInterval(timer);
-          setError("Still waiting for M-Pesa confirmation. You can retry or check Recent Orders.");
-        }
-      } catch {
-        // ignore transient poll errors
-      }
-    }, 3000);
-
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [pendingMpesa, onClearCart, onOrderSettled]);
-
   async function handleSettleOrder() {
     if (cart.length === 0 || submitting) return;
     setSubmitting(true);
     setError(null);
 
     try {
-      if (paymentMethod === "MPESA" && !phone.trim()) {
-        throw new Error("Enter a Safaricom phone number (07..., 01..., or 254...).");
-      }
-
       const res = await fetch("/api/pos/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
         body: JSON.stringify({
-          paymentMethod,
-          phone: paymentMethod === "MPESA" ? phone.trim() : undefined,
+          storeId,
+          paymentMethod: paymentMethod.toLowerCase(),
           items: cart.map((line) => ({
             productId: line.product.id,
             quantity: line.quantity,
@@ -148,34 +98,19 @@ export function PosCartSheet({
         throw new Error(data?.error || "Settlement failed.");
       }
 
-      if (paymentMethod === "MPESA") {
-        const amountKes = Math.max(1, Math.round((data.order.totalCents ?? 0) / 100));
-        const stkRes = await fetch("/api/payments/mpesa/stk-push", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderId: data.order.id,
-            phone: phone.trim(),
-            amountKes,
-          }),
-        });
-        const stkData = await stkRes.json();
-        if (!stkRes.ok) {
-          throw new Error(stkData?.error || "STK Push failed.");
-        }
-
-        setPendingMpesa({
-          orderId: data.order.id,
-          checkoutRequestId: stkData.checkoutRequestId ?? "",
-          message: stkData.customerMessage || "Check your phone to enter your M-Pesa PIN.",
-        });
-        onOrderSettled({ ...data.order, paymentMethod: "MPESA" });
-        return;
-      }
-
+      // Build the receipt from the cart; the database reply has its own shape.
       const settled: SettledOrder = {
-        ...data.order,
+        id: String(data.order?.id ?? data.order),
+        createdAt: new Date().toISOString(),
+        ...totals,
         paymentMethod,
+        items: cart.map((line) => ({
+          productId: line.product.id,
+          name: line.product.name,
+          unitPriceCents: line.product.priceCents,
+          quantity: line.quantity,
+          lineTotalCents: line.product.priceCents * line.quantity,
+        })),
       };
 
       setReceipt(settled);
@@ -270,33 +205,6 @@ export function PosCartSheet({
                     <span>{new Date(receipt.createdAt).toLocaleString()}</span>
                   </div>
 
-                  {paymentMethod === "MPESA" && (
-                    <div className="mt-3 space-y-2">
-                      <label className="block text-xs uppercase tracking-wider text-zinc-400">
-                        M-Pesa Phone Number
-                      </label>
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="0712345678 or 254712345678"
-                        className="w-full rounded-xl border border-zinc-800 bg-[#0b090f] px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
-                      />
-                    </div>
-                  )}
-
-                  {pendingMpesa && (
-                    <div className="mt-3 rounded-xl border border-amber-400/40 bg-amber-950/30 p-3 text-xs text-amber-200">
-                      <p className="font-semibold">Awaiting M-Pesa PIN ({pendingMpesa.orderId})</p>
-                      <p className="mt-1 text-amber-100/90">{pendingMpesa.message}</p>
-                      {pendingMpesa.checkoutRequestId && (
-                        <p className="mt-1 font-mono text-[11px] text-zinc-400">
-                          Ref: {pendingMpesa.checkoutRequestId}
-                        </p>
-                      )}
-                    </div>
-                  )}
                 </div>
 
                 <div className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-[#0b090f] px-4">
@@ -384,8 +292,8 @@ export function PosCartSheet({
                   <p className="mb-2 text-xs uppercase tracking-wider text-zinc-400">
                     Payment Method
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(["MPESA", "CASH", "CARD"] as PaymentMethod[]).map((method) => {
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["CASH", "CARD"] as PaymentMethod[]).map((method) => {
                       const active = paymentMethod === method;
                       return (
                         <button

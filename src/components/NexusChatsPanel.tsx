@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { uploadNexusMedia } from "@/lib/nexusMedia";
 
 export type ChatThreadItem = {
   id: number;
@@ -170,7 +169,6 @@ export function NexusChatsPanel({
     setMediaUploading(true);
     setError(null);
     let targetThreadId = activeId;
-    const optimisticId = `tmp-${Date.now()}`;
     try {
       if (targetThreadId === null) {
         const roomRes = await fetch("/api/chats", {
@@ -187,41 +185,28 @@ export function NexusChatsPanel({
         setActiveId(targetThreadId);
       }
 
-      const uploaded = await uploadNexusMedia(blobOrFile, kind);
+      if (blobOrFile.size > 5 * 1024 * 1024) {
+        setError("That file is over 5 MB. Choose a shorter clip.");
+        return;
+      }
       const caption = shoutMode ? draft.trim().toUpperCase() : draft.trim();
-      setDraft("");
-
-      const optimistic: ChatEntry = {
-        id: optimisticId,
-        threadId: targetThreadId!,
-        sender: "You",
-        role: "self",
-        body: caption,
-        mediaUrl: uploaded.mediaUrl,
-        mediaType: uploaded.mediaType,
-        createdAt: new Date().toISOString(),
-        status: "sending",
-        shout: shoutMode,
-      };
-      setMessages((prev) => [...prev, optimistic]);
+      const form = new FormData();
+      form.append("file", blobOrFile, `${kind}-note`);
+      form.append("body", caption);
 
       const res = await fetch(`/api/chats/${targetThreadId}/messages`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          body: caption,
-          mediaUrl: uploaded.mediaUrl,
-          mediaType: uploaded.mediaType,
-        }),
+        body: form,
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Failed to send media message.");
         return;
       }
+      setDraft("");
       if (data?.message) {
         setMessages((prev) =>
-          prev.map((m) => (m.id === optimisticId ? { ...m, ...data.message, status: "sent" } : m))
+          [...prev, data.message, ...(data.assistant ? [data.assistant] : [])]
         );
       }
     } catch (err: any) {
@@ -326,6 +311,7 @@ export function NexusChatsPanel({
           m.id === optimisticId ? { ...saved, status: "sent", shout: shoutMode } : m
         )
       );
+      if (data.assistant) setMessages((prev) => [...prev, data.assistant]);
       setThreads((prev) =>
         prev.map((t) =>
           t.id === targetThreadId
@@ -600,6 +586,12 @@ export function NexusChatsPanel({
                         ].join(" ")}
                       >
                         <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                        {m.mediaUrl && m.mediaType?.startsWith("audio/") && (
+                          <audio controls src={m.mediaUrl} className="mt-2 max-w-full" />
+                        )}
+                        {m.mediaUrl && m.mediaType?.startsWith("video/") && (
+                          <video controls playsInline src={m.mediaUrl} className="mt-2 max-w-full rounded-xl" />
+                        )}
                       </div>
                     ) : (
                       <div className="nexus-ai-decorated-frame w-full max-w-[92%] sm:max-w-[78%]">

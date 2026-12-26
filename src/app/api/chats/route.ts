@@ -1,3 +1,4 @@
+import { isSameOrigin } from "@/lib/same-origin";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 const fail=(error:string,status:number)=>NextResponse.json({error},{status});
@@ -8,7 +9,7 @@ export async function GET(){
  return NextResponse.json({threads:(data??[]).map(t=>({id:t.id,title:t.title,createdAt:t.created_at,updatedAt:t.updated_at,subtitle:null}))});
 }
 export async function POST(req:NextRequest){
- if(req.headers.get("origin") && req.headers.get("origin")!==req.nextUrl.origin)return fail("Forbidden",403);
+ if(!isSameOrigin(req))return fail("Forbidden",403);
  const db=await createClient(); const {data:{user}}=await db.auth.getUser(); if(!user)return fail("Unauthorized",401);
  const body=await req.json().catch(()=>null); const title=typeof body?.title==="string"?body.title.trim():"";
  if(!title||title.length>200)return fail("Invalid title",400);

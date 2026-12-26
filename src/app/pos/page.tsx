@@ -1,5 +1,7 @@
 "use client";
 
+import { loadPos } from "@/lib/pos-client";
+import { PosSetup } from "@/components/pos-setup";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -27,20 +29,18 @@ export default function PosPage() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
+  const [storeId, setStoreId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
   const refreshData = useCallback(async () => {
     try {
-      const [prodRes, ordRes] = await Promise.all([
-        fetch("/api/pos/products", { cache: "no-store" }),
-        fetch("/api/pos/orders", { cache: "no-store" }),
-      ]);
-      if (prodRes.ok) {
-        const pData = await prodRes.json();
-        setProducts(pData.products ?? []);
-      }
-      if (ordRes.ok) {
-        const oData = await ordRes.json();
-        setOrders(oData.orders ?? []);
-      }
+      const data = await loadPos();
+      setStoreId(data.storeId);
+      setProducts(data.products);
+      setOrders(data.orders);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load the POS");
     } finally {
       setLoading(false);
     }
@@ -129,6 +129,9 @@ export default function PosPage() {
           </div>
         )}
 
+        {error && <p className="text-sm text-rose-300">{error}</p>}
+        {!loading && !error && <PosSetup storeId={storeId} onSaved={refreshData} />}
+
         <section className="space-y-2 pt-2">
           <h2 className="text-xs font-semibold uppercase tracking-widest text-zinc-400">
             Recent Orders ({orders.length})
@@ -151,6 +154,7 @@ export default function PosPage() {
       </div>
 
       <PosCartSheet
+        storeId={storeId}
         cart={cart}
         onUpdateQty={(productId, nextQty) => {
           setCart((prev) =>
