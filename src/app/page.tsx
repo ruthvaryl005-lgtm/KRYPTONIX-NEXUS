@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { loadPos } from "@/lib/pos-client";
 import {
   ArrowRight,
   Sparkles,
@@ -53,20 +54,9 @@ export default function OverviewPage() {
   async function loadDashboard() {
     setSourceLabel("Syncing");
     try {
-      const [prodRes, ordRes] = await Promise.all([
-        fetch("/api/pos/products", { cache: "no-store" }),
-        fetch("/api/pos/orders", { cache: "no-store" }),
-      ]);
-
-      if (prodRes.ok) {
-        const prodData = await prodRes.json();
-        setProducts(Array.isArray(prodData) ? prodData : prodData.products ?? []);
-      }
-
-      if (ordRes.ok) {
-        const ordData = await ordRes.json();
-        setOrders(Array.isArray(ordData) ? ordData : ordData.orders ?? []);
-      }
+      const data = await loadPos();
+      setProducts(data.products);
+      setOrders(data.orders);
 
       setSourceLabel("Live DB");
     } finally {
