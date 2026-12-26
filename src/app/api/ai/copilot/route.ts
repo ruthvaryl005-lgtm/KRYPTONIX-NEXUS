@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     let model = configuredModel;
     let data: any = null;
     let response: Response | undefined;
-    const candidates = [...new Set([configuredModel, "gemini-3.8-flash"])];
+    const candidates = [...new Set([configuredModel, "gemini-3.8-flash", "gemini-helium", "gemini-3.5-flash-lite"])];
     for (const candidate of candidates) {
       model = candidate;
       response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
         signal: AbortSignal.timeout(45000), cache: "no-store",
       });
       data = await response.json().catch(() => null);
-      if (response.ok || response.status !== 404) break;
+      if (response.ok || ![404, 503].includes(response.status)) break;
       console.error("Gemini model unavailable", candidate, response.status);
     }
     if (!response?.ok) {
