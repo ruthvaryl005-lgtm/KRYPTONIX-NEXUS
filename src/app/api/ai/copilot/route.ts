@@ -43,18 +43,27 @@ export async function POST(req: NextRequest) {
     if (!prompt || prompt.length > 8000) return NextResponse.json({ error: "Enter a message of up to 8,000 characters." }, { status: 400 });
     const key = process.env.GEMINI_API_KEY;
     if (!key) return NextResponse.json({ error: "AI is not configured. Set GEMINI_API_KEY on the server." }, { status: 503 });
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const configuredModel = (process.env.GEMINI_MODEL || "gemini-3.8-flash").replace(/^models\//, "");
     const history: Turn[] = Array.isArray(body.history) ? body.history.slice(-12).filter((m: Turn) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text.length <= 8000) : [];
     const contents = [...history, { role: "user", text: prompt }].map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: BUSINESS_SYSTEM_PROMPT }] }, contents, generationConfig: { temperature: 0.4, maxOutputTokens: 4096 } }),
-      signal: AbortSignal.timeout(45000), cache: "no-store",
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) {
-      console.error("Gemini request failed", response.status);
-      return NextResponse.json({ error: response.status === 429 ? "AI is busy. Please try again shortly." : "AI service is temporarily unavailable." }, { status: 503 });
+    let model = configuredModel;
+    let data: any = null;
+    let response: Response | undefined;
+    const candidates = [...new Set([configuredModel, "gemini-3.8-flash"])];
+    for (const candidate of candidates) {
+      model = candidate;
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: BUSINESS_SYSTEM_PROMPT }] }, contents, generationConfig: { temperature: 0.4, maxOutputTokens: 4096 } }),
+        signal: AbortSignal.timeout(45000), cache: "no-store",
+      });
+      data = await response.json().catch(() => null);
+      if (response.ok || response.status !== 404) break;
+      console.error("Gemini model unavailable", candidate, response.status);
+    }
+    if (!response?.ok) {
+      console.error("Gemini request failed", model, response?.status, data?.error?.status);
+      return NextResponse.json({ error: response?.status === 429 ? "AI is busy. Please try again shortly." : "AI service is temporarily unavailable." }, { status: 503 });
     }
     const reply = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
     if (!reply) return NextResponse.json({ error: "AI returned no response. Please try again." }, { status: 502 });
