@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     if (!prompt || prompt.length > 8000) return NextResponse.json({ error: "Enter a message of up to 8,000 characters." }, { status: 400 });
     const key = process.env.GEMINI_API_KEY;
     if (!key) return NextResponse.json({ error: "AI is not configured. Set GEMINI_API_KEY on the server." }, { status: 503 });
-    const configuredModel = (process.env.GEMINI_MODEL || "gemini-3.8-flash").replace(/^models\//, "");
+    const configuredModel = ("gemini-3.5-flash-lite").replace(/^models\//, "");
     const history: Turn[] = Array.isArray(body.history) ? body.history.slice(-12).filter((m: Turn) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text.length <= 8000) : [];
     const contents = [...history, { role: "user", text: prompt }].map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
     let model = configuredModel;
