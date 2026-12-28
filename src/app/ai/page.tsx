@@ -2,7 +2,6 @@
 
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { useEffect, useState } from "react";
-import Navbar from "@/components/Navbar";
 
 type AiMessage = {
   id: string;
@@ -174,7 +173,6 @@ export default function AiAssistancePage() {
 
   return (
     <div className="min-h-screen bg-[#09070c] text-slate-100">
-      <Navbar />
 
       <main className="mx-auto flex max-w-5xl flex-col px-3 py-4 sm:px-6">
         <div className="flex min-h-[calc(100dvh-7.5rem)] flex-col overflow-hidden rounded-3xl border border-[#C89B3C]/35 bg-[radial-gradient(ellipse_at_top,_#261733_0%,_#120c18_55%,_#09070c_100%)] shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
