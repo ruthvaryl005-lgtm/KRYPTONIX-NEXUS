@@ -119,9 +119,10 @@ export async function PUT(req:NextRequest) {
   const db=await createClient();
   const {data:ownedConversation}=await db.from("nexus_copilot_conversations").select("id").eq("id",b.conversationId).eq("user_id",user!.id).maybeSingle();
   if(!ownedConversation)return NextResponse.json({error:"Conversation not found."},{status:404});
-  const {data:existing,error:readError}=await db.from("nexus_copilot_messages").select("id,role").eq("id",b.id).eq("user_id",user!.id).maybeSingle();
+  const {data:existing,error:readError}=await db.from("nexus_copilot_messages").select("id,role,conversation_id").eq("id",b.id).eq("user_id",user!.id).maybeSingle();
   if(readError)return NextResponse.json({error:"Could not save message."},{status:500});
   if(existing&&existing.role!==b.role)return NextResponse.json({error:"Invalid role"},{status:400});
+  if(existing&&existing.conversation_id!==b.conversationId)return NextResponse.json({error:"Message belongs to a different conversation."},{status:409});
   const result=existing?await db.from("nexus_copilot_messages").update({content:b.content.trim(),saved:b.saved}).eq("id",b.id).eq("user_id",user!.id):await db.from("nexus_copilot_messages").insert({id:b.id,user_id:user!.id,conversation_id:b.conversationId,role:b.role,content:b.content.trim(),saved:b.saved});
   if(result.error)return NextResponse.json({error:"Could not save message."},{status:500});
   const conversationUpdate:Record<string,string>={updated_at:new Date().toISOString()};
