@@ -9,6 +9,7 @@ type AiMessage = {
   role: "user" | "assistant";
   text: string;
   shout?: boolean;
+  saved?: boolean;
 };
 
 type ParsedSection = {
@@ -79,6 +80,10 @@ export default function AiAssistancePage() {
   const [shoutMode, setShoutMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [editing, setEditing] = useState<AiMessage | null>(null);
+  const [editText, setEditText] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   async function handleCopy(id: string, text: string) {
@@ -96,36 +101,34 @@ export default function AiAssistancePage() {
     setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
   }
 
+  async function store(m: AiMessage) {
+    const res = await fetch("/api/ai/copilot", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id,role:m.role,content:m.text,saved:!!m.saved})});
+    if(!res.ok) throw new Error("Could not save message. Please retry.");
+  }
+  async function removeMessage(m: AiMessage) {
+    if(!window.confirm("Delete this message permanently?"))return;
+    setBusyId(m.id); setError(null);
+    try {const res=await fetch("/api/ai/copilot",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id})}); if(!res.ok)throw new Error("Could not delete message."); setMessages(prev=>prev.filter(x=>x.id!==m.id)); if(editing?.id===m.id)setEditing(null);}
+    catch(e){setError(e instanceof Error?e.message:"Delete failed.");}finally{setBusyId(null);}
+  }
+  async function changeMessage(m:AiMessage, text:string, saved:boolean) {
+    const next={...m,text,saved}; setBusyId(m.id); setError(null);
+    try{await store(next);setMessages(prev=>prev.map(x=>x.id===m.id?next:x));setEditing(null);}
+    catch(e){setError(e instanceof Error?e.message:"Save failed.");}finally{setBusyId(null);}
+  }
   useEffect(() => {
-    let active = true;
-    async function loadHistory() {
-      try {
-        const q = threadId ? `?threadId=${threadId}` : "";
-        const res = await fetch(`/api/ai/copilot${q}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!active || !Array.isArray(data.messages)) return;
-        const mapped: AiMessage[] = data.messages.map(
-          (row: { id?: number | string; role?: string; content?: string }, i: number) => ({
-            id: String(row.id ?? `h-${i}`),
-            role: row.role === "assistant" ? "assistant" : "user",
-            text: String(row.content ?? ""),
-          })
-        );
-        if (threadId !== null) setMessages(mapped);
-      } catch {
-        // Keep UI usable if initial history fetch fails
-      }
+    let active=true;
+    async function loadHistory(){
+      try{const res=await fetch("/api/ai/copilot",{cache:"no-store"});if(!res.ok)throw new Error("Could not load saved messages.");const data=await res.json();if(active&&Array.isArray(data.messages))setMessages(data.messages.map((m:{id:string;role:"user"|"assistant";content:string;saved:boolean})=>({id:m.id,role:m.role,text:m.content,saved:m.saved})));}
+      catch(e){if(active)setError(e instanceof Error?e.message:"Could not load history.");}
+      finally{if(active)setReady(true);}
     }
-    loadHistory();
-    return () => {
-      active = false;
-    };
+    loadHistory();return()=>{active=false;};
   }, []);
 
   async function sendPrompt(promptText: string) {
     const raw = promptText.trim();
-    if (!raw || loading) return;
+    if (!raw || loading || !ready) return;
 
     const finalPrompt = shoutMode ? raw.toUpperCase() : raw;
 
@@ -133,10 +136,9 @@ export default function AiAssistancePage() {
     setLoading(true);
     setInput("");
 
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: "user", text: finalPrompt, shout: shoutMode },
-    ]);
+    const userMessage: AiMessage={id:crypto.randomUUID(),role:"user",text:finalPrompt,shout:shoutMode};
+    try {await store(userMessage);setMessages(prev=>[...prev,userMessage]);}
+    catch(e){setError("Message was not saved. Please retry.");setInput(raw);setLoading(false);return;}
 
     try {
       const res = await fetch("/api/ai/copilot", {
@@ -162,10 +164,9 @@ export default function AiAssistancePage() {
             ? data.message
             : "No response generated.";
 
-      setMessages((prev) => [
-        ...prev,
-        { id: `a-${Date.now()}`, role: "assistant", text: reply },
-      ]);
+      const assistantMessage:AiMessage={id:crypto.randomUUID(),role:"assistant",text:reply};
+      setMessages(prev=>[...prev,assistantMessage]);
+      try{await store(assistantMessage);}catch{setError("Reply displayed but could not be saved.");}
     } catch {
       setError("Network error talking to KRYPTONIX NEXUS AI.");
     } finally {
@@ -224,6 +225,13 @@ export default function AiAssistancePage() {
                 const isShout = Boolean(isUser && m.shout);
                 const isLatestReply = !isUser && idx === messages.length - 1;
 
+                const actions = <div className="flex flex-wrap gap-2 text-xs">
+                  <button type="button" disabled={busyId===m.id} onClick={()=>handleCopy(m.id,m.text)} className="rounded-md border border-white/20 px-2 py-1">{copiedId===m.id?"Copied":"Copy"}</button>
+                  <button type="button" disabled={busyId===m.id} onClick={()=>{setEditing(m);setEditText(m.text);}} className="rounded-md border border-white/20 px-2 py-1">Edit</button>
+                  <button type="button" disabled={busyId===m.id} aria-pressed={!!m.saved} onClick={()=>changeMessage(m,m.text,!m.saved)} className="rounded-md border border-[#E8C97A]/40 px-2 py-1">{m.saved?"Saved ✓":"Save"}</button>
+                  <button type="button" disabled={busyId===m.id} onClick={()=>removeMessage(m)} className="rounded-md border border-red-400/50 px-2 py-1 text-red-200">Delete</button>
+                </div>;
+                if(editing?.id===m.id)return <div key={m.id} className="space-y-2 rounded-xl border border-[#E8C97A]/40 p-3"><textarea aria-label="Edit message" value={editText} onChange={e=>setEditText(e.target.value)} maxLength={8000} className="w-full min-h-28 rounded bg-[#181124] p-3 text-white"/><div className="flex gap-2"><button type="button" disabled={!editText.trim()||busyId===m.id} onClick={()=>changeMessage(m,editText,!!m.saved)} className="rounded border border-[#E8C97A] px-3 py-1">Save changes</button><button type="button" onClick={()=>setEditing(null)} className="px-3 py-1">Cancel</button></div></div>;
                 if (isUser) {
                   return (
                     <div key={m.id} className="flex justify-end">
@@ -233,6 +241,7 @@ export default function AiAssistancePage() {
                         }`}
                       >
                         {m.text}
+                        <div className="mt-2">{actions}</div>
                       </div>
                     </div>
                   );
@@ -254,14 +263,7 @@ export default function AiAssistancePage() {
                             KRYPTONIX AI
                           </span>
                           <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(m.id, m.text)}
-                              className="rounded-md border border-[#E8C97A]/35 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[#F3D88C] transition hover:border-[#E8C97A]/70 hover:bg-[#E8C97A]/10"
-                              aria-label="Copy AI reply"
-                            >
-                              {copiedId === m.id ? "Copied" : "Copy"}
-                            </button>
+                            {actions}
                             <span className="text-[10px] text-white/50">Online</span>
                           </div>
                         </div>
@@ -357,7 +359,7 @@ export default function AiAssistancePage() {
               />
               <button
                 type="submit"
-                disabled={loading || !input.trim()}
+                disabled={!ready || loading || !input.trim()}
                 className="kryptonix-shimmer relative h-[44px] overflow-hidden rounded-2xl bg-gradient-to-b from-[#E8C97A] via-[#C89B3C] to-[#8A621E] px-5 text-sm font-bold text-[#120E18] disabled:opacity-45"
               >
                 Ask
