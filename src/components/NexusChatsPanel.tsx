@@ -185,8 +185,8 @@ export function NexusChatsPanel({
         setActiveId(targetThreadId);
       }
 
-      if (blobOrFile.size > 5 * 1024 * 1024) {
-        setError("That file is over 5 MB. Choose a shorter clip.");
+      if (blobOrFile.size > 10 * 1024 * 1024) {
+        setError("That file is over 10 MB. Choose a shorter clip.");
         return;
       }
       const caption = shoutMode ? draft.trim().toUpperCase() : draft.trim();
