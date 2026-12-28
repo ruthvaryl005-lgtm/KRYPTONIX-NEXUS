@@ -124,9 +124,28 @@ export default function AiAssistancePage() {
   useEffect(() => {
     let active=true;
     async function loadHistory(){
-      try{const res=await fetch("/api/ai/copilot",{cache:"no-store"});if(!res.ok)throw new Error("Could not load conversations.");const data=await res.json();if(active){setConversations(data.conversations??[]);setConversationId(data.conversationId??null);if(Array.isArray(data.messages))setMessages(data.messages.map((m:{id:string;role:"user"|"assistant";content:string;saved?:boolean})=>({id:m.id,role:m.role,text:m.content})));}}
-      catch(e){if(active)setError(e instanceof Error?e.message:"Could not load history.");}
-      finally{if(active)setReady(true);}
+      try {
+        const res = await fetch("/api/ai/copilot", { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const message = typeof data.error === "string" ? data.error : `Could not load conversations (HTTP ${res.status}).`;
+          throw new Error(message);
+        }
+        if (active) {
+          setConversations(Array.isArray(data.conversations) ? data.conversations : []);
+          setConversationId(typeof data.conversationId === "string" ? data.conversationId : null);
+          setMessages(Array.isArray(data.messages)
+            ? data.messages.map((m: { id: string; role: "user" | "assistant"; content: string }) => ({
+                id: m.id, role: m.role, text: m.content,
+              }))
+            : []);
+          setError(null);
+        }
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Could not load conversation history.");
+      } finally {
+        if (active) setReady(true);
+      }
     }
     loadHistory();return()=>{active=false;};
   }, []);
