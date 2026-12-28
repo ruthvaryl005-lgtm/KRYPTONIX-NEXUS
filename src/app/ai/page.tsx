@@ -66,6 +66,7 @@ function parseAssistantSections(raw: string): {
   return { intro, sections };
 }
 
+const CORE_MODES = [{id:"general",label:"General"},{id:"strategy",label:"Strategy"},{id:"research",label:"Research"},{id:"technical",label:"Technical"}] as const;
 const STARTERS = [
   "Which products are low on stock?",
   "Summarise my recent sales",
@@ -76,6 +77,8 @@ const STARTERS = [
 export default function AiAssistancePage() {
   const [threadId, setThreadId] = useState<number | null>(null);
   const [messages, setMessages] = useState<AiMessage[]>([]);
+  const [mode, setMode] = useState<(typeof CORE_MODES)[number]["id"]>("general");
+  const [savedOnly, setSavedOnly] = useState(false);
   const [input, setInput] = useState("");
   const [shoutMode, setShoutMode] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -135,6 +138,7 @@ export default function AiAssistancePage() {
     setError(null);
     setLoading(true);
     setInput("");
+    setSavedOnly(false);
 
     const userMessage: AiMessage={id:crypto.randomUUID(),role:"user",text:finalPrompt,shout:shoutMode};
     try {await store(userMessage);setMessages(prev=>[...prev,userMessage]);}
@@ -144,7 +148,7 @@ export default function AiAssistancePage() {
       const res = await fetch("/api/ai/copilot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: finalPrompt, history: messages.slice(-12).map(m => ({ role: m.role, text: m.text })) }),
+        body: JSON.stringify({ prompt: finalPrompt, mode, history: messages.slice(-12).map(m => ({ role: m.role, text: m.text })) }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -197,14 +201,18 @@ export default function AiAssistancePage() {
             ))}
           </nav>
 
+          <div className="flex flex-wrap gap-2 border-b border-[#C89B3C]/15 px-4 py-2" aria-label="Core intelligence modes">
+            {CORE_MODES.map(m=><button key={m.id} type="button" aria-pressed={mode===m.id} onClick={()=>setMode(m.id)} className={`rounded-full border px-3 py-1 text-xs ${mode===m.id?"border-[#E8C97A] bg-[#C89B3C]/20 text-[#E8C97A]":"border-white/20 text-white/70"}`}>{m.label}</button>)}
+            <button type="button" aria-pressed={savedOnly} onClick={()=>setSavedOnly(v=>!v)} className={`rounded-full border px-3 py-1 text-xs ${savedOnly?"border-[#E8C97A] text-[#E8C97A]":"border-white/20 text-white/70"}`}>Saved ({messages.filter(m=>m.saved).length})</button>
+          </div>
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-            {messages.length === 0 ? (
+            {savedOnly && !messages.some(m=>m.saved) ? <p className="py-8 text-center text-sm text-white/60">No saved messages yet. Use Save on any message to bookmark it.</p> : messages.length === 0 ? (
               <div className="mx-auto mt-8 max-w-md rounded-3xl border border-[#C89B3C]/25 bg-[#140d1d]/80 p-6 text-center">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E8C97A]">
                   Ready
                 </p>
                 <p className="mt-2 text-sm text-white/75">
-                  Ask about your products and sales, or about strategy, marketing, finance and operations.
+                  Ask about business, technology, research or strategy. Choose an intelligence mode above.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {STARTERS.map((chip) => (
@@ -220,10 +228,10 @@ export default function AiAssistancePage() {
                 </div>
               </div>
             ) : (
-              messages.map((m, idx) => {
+              messages.filter(m=>!savedOnly||m.saved).map((m) => {
                 const isUser = m.role === "user";
                 const isShout = Boolean(isUser && m.shout);
-                const isLatestReply = !isUser && idx === messages.length - 1;
+                const isLatestReply = !isUser && m.id === messages[messages.length - 1]?.id;
 
                 const actions = <div className="flex flex-wrap gap-2 text-xs">
                   <button type="button" disabled={busyId===m.id} onClick={()=>handleCopy(m.id,m.text)} className="rounded-md border border-white/20 px-2 py-1">{copiedId===m.id?"Copied":"Copy"}</button>
@@ -353,7 +361,7 @@ export default function AiAssistancePage() {
                 placeholder={
                   shoutMode
                     ? "Shout a Copilot prompt..."
-                    : "Ask KRYPTONIX anything about business..."
+                    : "Ask NEXUS Core anything..."
                 }
                 className="min-h-[44px] flex-1 rounded-2xl border border-white/15 bg-[#181124] px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-[#E8C97A] focus:outline-none"
               />
