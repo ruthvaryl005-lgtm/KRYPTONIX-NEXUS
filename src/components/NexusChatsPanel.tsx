@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 export type ChatThreadItem = {
   id: number;
@@ -232,18 +233,32 @@ export function NexusChatsPanel({
         setActiveId(targetThreadId);
       }
 
-      if (blobOrFile.size > 20 * 1024 * 1024) {
-        setError("That file is over 20 MB. Choose a shorter clip.");
+      if (blobOrFile.size > 50 * 1024 * 1024) {
+        setError("That file is over 50 MB. Choose a shorter clip.");
         return;
       }
       const caption = shoutMode ? draft.trim().toUpperCase() : draft.trim();
-      const form = new FormData();
-      form.append("file", blobOrFile, `${kind}-note`);
-      form.append("body", caption);
+      const supabase = createClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) {
+        setError("Please sign in again to upload.");
+        return;
+      }
+      const contentType =
+        blobOrFile.type.split(";")[0] || (kind === "video" ? "video/mp4" : "audio/webm");
+      const mediaPath = `${auth.user.id}/${crypto.randomUUID()}`;
+      const upload = await supabase.storage
+        .from("nexus-chat-media")
+        .upload(mediaPath, blobOrFile, { contentType, upsert: false });
+      if (upload.error) {
+        setError(`Upload failed: ${upload.error.message}`);
+        return;
+      }
 
       const res = await fetch(`/api/chats/${targetThreadId}/messages`, {
         method: "POST",
-        body: form,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: caption, mediaPath }),
       });
       const data = await res.json();
       if (!res.ok) {

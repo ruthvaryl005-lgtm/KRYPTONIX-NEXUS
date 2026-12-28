@@ -78,3 +78,6 @@ create policy "kx member read media" on storage.objects
   using (bucket_id = 'nexus-chat-media' and exists (
     select 1 from public.nexus_chat_messages m
      where m.media_path = storage.objects.name and public.nexus_can_access(m.thread_id)));
+
+-- Allow chat files up to 50 MB.
+update storage.buckets set file_size_limit = 52428800 where id = 'nexus-chat-media';
