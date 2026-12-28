@@ -9,7 +9,6 @@ type AiMessage = {
   role: "user" | "assistant";
   text: string;
   shout?: boolean;
-  saved?: boolean;
 };
 
 type Conversation = { id: string; title: string; created_at: string; updated_at: string };
@@ -117,15 +116,15 @@ export default function AiAssistancePage() {
     try {const res=await fetch("/api/ai/copilot",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id})}); if(!res.ok)throw new Error("Could not delete message."); setMessages(prev=>prev.filter(x=>x.id!==m.id)); if(editing?.id===m.id)setEditing(null);}
     catch(e){setError(e instanceof Error?e.message:"Delete failed.");}finally{setBusyId(null);}
   }
-  async function changeMessage(m:AiMessage, text:string, saved:boolean) {
+  async function changeMessage(m:AiMessage, text:string) {
     const next={...m,text}; setBusyId(m.id); setError(null);
     try{await store(next);setMessages(prev=>prev.map(x=>x.id===m.id?next:x));setEditing(null);}
-    catch(e){setError(e instanceof Error?e.message:"Save failed.");}finally{setBusyId(null);}
+    catch(e){setError(e instanceof Error?e.message:"Could not update message.");}finally{setBusyId(null);}
   }
   useEffect(() => {
     let active=true;
     async function loadHistory(){
-      try{const res=await fetch("/api/ai/copilot",{cache:"no-store"});if(!res.ok)throw new Error("Could not load conversations.");const data=await res.json();if(active){setConversations(data.conversations??[]);setConversationId(data.conversationId??null);if(Array.isArray(data.messages))setMessages(data.messages.map((m:{id:string;role:"user"|"assistant";content:string;saved:boolean})=>({id:m.id,role:m.role,text:m.content,saved:m.saved})));}}
+      try{const res=await fetch("/api/ai/copilot",{cache:"no-store"});if(!res.ok)throw new Error("Could not load conversations.");const data=await res.json();if(active){setConversations(data.conversations??[]);setConversationId(data.conversationId??null);if(Array.isArray(data.messages))setMessages(data.messages.map((m:{id:string;role:"user"|"assistant";content:string;saved?:boolean})=>({id:m.id,role:m.role,text:m.content})));}}
       catch(e){if(active)setError(e instanceof Error?e.message:"Could not load history.");}
       finally{if(active)setReady(true);}
     }
@@ -284,7 +283,7 @@ export default function AiAssistancePage() {
                   <button type="button" disabled={busyId===m.id} onClick={()=>{setEditing(m);setEditText(m.text);}} className="rounded-md border border-white/20 px-2 py-1">Edit</button>
                   <button type="button" disabled={busyId===m.id} onClick={()=>removeMessage(m)} className="rounded-md border border-red-400/50 px-2 py-1 text-red-200">Delete</button>
                 </div>;
-                if(editing?.id===m.id)return <div key={m.id} className="space-y-2 rounded-xl border border-[#E8C97A]/40 p-3"><textarea aria-label="Edit message" value={editText} onChange={e=>setEditText(e.target.value)} maxLength={8000} className="w-full min-h-28 rounded bg-[#181124] p-3 text-white"/><div className="flex gap-2"><button type="button" disabled={!editText.trim()||busyId===m.id} onClick={()=>changeMessage(m,editText,false)} className="rounded border border-[#E8C97A] px-3 py-1">Save changes</button><button type="button" onClick={()=>setEditing(null)} className="px-3 py-1">Cancel</button></div></div>;
+                if(editing?.id===m.id)return <div key={m.id} className="space-y-2 rounded-xl border border-[#E8C97A]/40 p-3"><textarea aria-label="Edit message" value={editText} onChange={e=>setEditText(e.target.value)} maxLength={8000} className="w-full min-h-28 rounded bg-[#181124] p-3 text-white"/><div className="flex gap-2"><button type="button" disabled={!editText.trim()||busyId===m.id} onClick={()=>changeMessage(m,editText)} className="rounded border border-[#E8C97A] px-3 py-1">Update</button><button type="button" onClick={()=>setEditing(null)} className="px-3 py-1">Cancel</button></div></div>;
                 if (isUser) {
                   return (
                     <div key={m.id} className="flex justify-end">
