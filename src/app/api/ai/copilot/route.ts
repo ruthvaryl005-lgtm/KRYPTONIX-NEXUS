@@ -124,7 +124,12 @@ export async function PUT(req:NextRequest) {
   if(existing&&existing.role!==b.role)return NextResponse.json({error:"Invalid role"},{status:400});
   const result=existing?await db.from("nexus_copilot_messages").update({content:b.content.trim(),saved:b.saved}).eq("id",b.id).eq("user_id",user!.id):await db.from("nexus_copilot_messages").insert({id:b.id,user_id:user!.id,conversation_id:b.conversationId,role:b.role,content:b.content.trim(),saved:b.saved});
   if(result.error)return NextResponse.json({error:"Could not save message."},{status:500});
-  await db.from("nexus_copilot_conversations").update({updated_at:new Date().toISOString()}).eq("id",b.conversationId).eq("user_id",user!.id);
+  const conversationUpdate:Record<string,string>={updated_at:new Date().toISOString()};
+  if(b.role==="user"){
+    const {data:thread}=await db.from("nexus_copilot_conversations").select("title").eq("id",b.conversationId).eq("user_id",user!.id).maybeSingle();
+    if(thread?.title==="New conversation")conversationUpdate.title=b.content.trim().replace(/\\s+/g," ").slice(0,60);
+  }
+  await db.from("nexus_copilot_conversations").update(conversationUpdate).eq("id",b.conversationId).eq("user_id",user!.id);
   return NextResponse.json({ok:true});
 }
 export async function DELETE(req:NextRequest) {
