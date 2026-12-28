@@ -1,4 +1,6 @@
 import { businessSnapshot } from "@/lib/business-snapshot";
+import { createClient } from "@/lib/supabase/server";
+import { isSameOrigin } from "@/lib/same-origin";
 import { requireUser } from "@/lib/auth/require-user";
 import { NextRequest, NextResponse } from "next/server";
 const BUSINESS_SYSTEM_PROMPT = `
@@ -78,8 +80,33 @@ ${records}`;
     return NextResponse.json({ error: "Unable to complete the AI request. Please try again." }, { status: 500 });
   }
 }
+const validId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 export async function GET() {
-  const { response: authError } = await requireUser();
-  if (authError) return authError;
-  return NextResponse.json({ threads: [], messages: [] });
+  const { user, response } = await requireUser(); if (response) return response;
+  const db = await createClient();
+  const {data,error} = await db.from("nexus_copilot_messages").select("id,role,content,saved").eq("user_id",user!.id).order("created_at",{ascending:false}).limit(200);
+  if(error) return NextResponse.json({error:"Could not load history."},{status:500});
+  return NextResponse.json({messages:(data??[]).reverse()});
+}
+export async function PUT(req:NextRequest) {
+  if(!isSameOrigin(req)) return NextResponse.json({error:"Forbidden"},{status:403});
+  const {user,response}=await requireUser(); if(response)return response;
+  const b=await req.json().catch(()=>null);
+  if(!validId(b?.id)||!["user","assistant"].includes(b?.role)||typeof b?.content!=="string"||!b.content.trim()||b.content.length>8000||typeof b.saved!=="boolean")return NextResponse.json({error:"Invalid message"},{status:400});
+  const db=await createClient();
+  const {data:existing,error:readError}=await db.from("nexus_copilot_messages").select("id,role").eq("id",b.id).eq("user_id",user!.id).maybeSingle();
+  if(readError)return NextResponse.json({error:"Could not save message."},{status:500});
+  if(existing&&existing.role!==b.role)return NextResponse.json({error:"Invalid role"},{status:400});
+  const result=existing?await db.from("nexus_copilot_messages").update({content:b.content.trim(),saved:b.saved}).eq("id",b.id).eq("user_id",user!.id):await db.from("nexus_copilot_messages").insert({id:b.id,user_id:user!.id,role:b.role,content:b.content.trim(),saved:b.saved});
+  if(result.error)return NextResponse.json({error:"Could not save message."},{status:500});
+  return NextResponse.json({ok:true});
+}
+export async function DELETE(req:NextRequest) {
+  if(!isSameOrigin(req))return NextResponse.json({error:"Forbidden"},{status:403});
+  const {user,response}=await requireUser(); if(response)return response;
+  const b=await req.json().catch(()=>null); if(!validId(b?.id))return NextResponse.json({error:"Invalid id"},{status:400});
+  const db=await createClient(); const {data,error}=await db.from("nexus_copilot_messages").delete().eq("id",b.id).eq("user_id",user!.id).select("id");
+  if(error)return NextResponse.json({error:"Could not delete message."},{status:500});
+  if(!data?.length)return NextResponse.json({error:"Message not found."},{status:404});
+  return NextResponse.json({ok:true});
 }
