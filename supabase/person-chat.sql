@@ -81,3 +81,13 @@ create policy "kx member read media" on storage.objects
 
 -- Allow chat files up to 50 MB.
 update storage.buckets set file_size_limit = 52428800 where id = 'nexus-chat-media';
+
+-- Allow voice and video messages.
+alter table public.nexus_chat_messages
+  drop constraint if exists nexus_chat_media_pair,
+  add constraint nexus_chat_media_pair check (
+    (media_path is null and media_type is null)
+    or (role = 'user' and media_path is not null and media_type in (
+      'image/jpeg','image/png','image/webp','application/pdf',
+      'audio/webm','audio/ogg','audio/mp4',
+      'video/webm','video/mp4','video/quicktime')));
