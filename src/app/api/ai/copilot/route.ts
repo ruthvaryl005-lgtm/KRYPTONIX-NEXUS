@@ -50,10 +50,15 @@ export async function POST(req: NextRequest) {
       if(error)return NextResponse.json({error:"Could not create conversation."},{status:500});
       return NextResponse.json({conversation:data});
     }
-    const conversationId=typeof body?.conversationId==="string"?body.conversationId:"";
-    if(!validId(conversationId))return NextResponse.json({error:"Choose a valid conversation."},{status:400});
-    const {data:ownedConversation,error:conversationError}=await db.from("nexus_copilot_conversations").select("id").eq("id",conversationId).eq("user_id",user!.id).maybeSingle();
-    if(conversationError||!ownedConversation)return NextResponse.json({error:"Conversation not found."},{status:404});
+    let conversationId=typeof body?.conversationId==="string"?body.conversationId:"";
+    if(!validId(conversationId)){
+      const {data:created,error:createError}=await db.from("nexus_copilot_conversations").insert({user_id:user!.id,title:"New conversation"}).select("id").single();
+      if(createError||!created)return NextResponse.json({error:"Could not start a new conversation."},{status:500});
+      conversationId=created.id;
+    } else {
+      const {data:ownedConversation,error:conversationError}=await db.from("nexus_copilot_conversations").select("id").eq("id",conversationId).eq("user_id",user!.id).maybeSingle();
+      if(conversationError||!ownedConversation)return NextResponse.json({error:"Conversation not found."},{status:404});
+    }
     const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
     if (!prompt || prompt.length > 8000) return NextResponse.json({ error: "Enter a message of up to 8,000 characters." }, { status: 400 });
     const mode = typeof body?.mode === "string" && Object.hasOwn(MODES, body.mode) ? body.mode : "general";
@@ -88,7 +93,7 @@ ${records}`;
     const reply = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
     if (!reply) return NextResponse.json({ error: "AI returned no response. Please try again." }, { status: 502 });
     await db.from("nexus_copilot_conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId).eq("user_id",user!.id);
-    return NextResponse.json({ reply, model, mode });
+    return NextResponse.json({ reply, model, mode, conversationId });
   } catch (err) {
     console.error("Copilot request failed");
     return NextResponse.json({ error: "Unable to complete the AI request. Please try again." }, { status: 500 });
