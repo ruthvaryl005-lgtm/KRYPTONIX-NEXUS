@@ -44,6 +44,16 @@ export async function POST(req: NextRequest) {
   if (!isSameOrigin(req)) return NextResponse.json({error:"Forbidden"},{status:403});
   try {
     const body = await req.json();
+    const db = await createClient();
+    if(body?.action==="create"){
+      const {data,error}=await db.from("nexus_copilot_conversations").insert({user_id:user!.id,title:"New conversation"}).select("id,title,created_at,updated_at").single();
+      if(error)return NextResponse.json({error:"Could not create conversation."},{status:500});
+      return NextResponse.json({conversation:data});
+    }
+    const conversationId=typeof body?.conversationId==="string"?body.conversationId:"";
+    if(!validId(conversationId))return NextResponse.json({error:"Choose a valid conversation."},{status:400});
+    const {data:ownedConversation,error:conversationError}=await db.from("nexus_copilot_conversations").select("id").eq("id",conversationId).eq("user_id",user!.id).maybeSingle();
+    if(conversationError||!ownedConversation)return NextResponse.json({error:"Conversation not found."},{status:404});
     const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
     if (!prompt || prompt.length > 8000) return NextResponse.json({ error: "Enter a message of up to 8,000 characters." }, { status: 400 });
     const mode = typeof body?.mode === "string" && Object.hasOwn(MODES, body.mode) ? body.mode : "general";
@@ -77,6 +87,7 @@ ${records}`;
     }
     const reply = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
     if (!reply) return NextResponse.json({ error: "AI returned no response. Please try again." }, { status: 502 });
+    await db.from("nexus_copilot_conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId).eq("user_id",user!.id);
     return NextResponse.json({ reply, model, mode });
   } catch (err) {
     console.error("Copilot request failed");
@@ -84,31 +95,51 @@ ${records}`;
   }
 }
 const validId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
-export async function GET() {
+export async function GET(req:NextRequest) {
   const { user, response } = await requireUser(); if (response) return response;
   const db = await createClient();
-  const {data,error} = await db.from("nexus_copilot_messages").select("id,role,content,saved").eq("user_id",user!.id).order("created_at",{ascending:false}).limit(200);
-  if(error) return NextResponse.json({error:"Could not load history."},{status:500});
-  return NextResponse.json({messages:(data??[]).reverse()});
+  let {data:conversations,error:convError}=await db.from("nexus_copilot_conversations").select("id,title,created_at,updated_at").eq("user_id",user!.id).order("updated_at",{ascending:false}).limit(100);
+  if(convError)return NextResponse.json({error:"Could not load conversations."},{status:500});
+  if(!conversations?.length){
+    const {data:created,error}=await db.from("nexus_copilot_conversations").insert({user_id:user!.id,title:"New conversation"}).select("id,title,created_at,updated_at").single();
+    if(error)return NextResponse.json({error:"Could not create a conversation."},{status:500});
+    conversations=[created];
+  }
+  const requested=req.nextUrl.searchParams.get("conversationId");
+  const selected=conversations.find(c=>c.id===requested)?.id??conversations[0].id;
+  const {data,error}=await db.from("nexus_copilot_messages").select("id,role,content,saved,conversation_id").eq("user_id",user!.id).eq("conversation_id",selected).order("created_at",{ascending:true}).limit(200);
+  if(error)return NextResponse.json({error:"Could not load history."},{status:500});
+  return NextResponse.json({conversations,conversationId:selected,messages:data??[]});
 }
 export async function PUT(req:NextRequest) {
   if(!isSameOrigin(req)) return NextResponse.json({error:"Forbidden"},{status:403});
   const {user,response}=await requireUser(); if(response)return response;
   const b=await req.json().catch(()=>null);
-  if(!validId(b?.id)||!["user","assistant"].includes(b?.role)||typeof b?.content!=="string"||!b.content.trim()||b.content.length>8000||typeof b.saved!=="boolean")return NextResponse.json({error:"Invalid message"},{status:400});
+  if(!validId(b?.conversationId)||!validId(b?.id)||!["user","assistant"].includes(b?.role)||typeof b?.content!=="string"||!b.content.trim()||b.content.length>8000||typeof b.saved!=="boolean")return NextResponse.json({error:"Invalid message"},{status:400});
   const db=await createClient();
+  const {data:ownedConversation}=await db.from("nexus_copilot_conversations").select("id").eq("id",b.conversationId).eq("user_id",user!.id).maybeSingle();
+  if(!ownedConversation)return NextResponse.json({error:"Conversation not found."},{status:404});
   const {data:existing,error:readError}=await db.from("nexus_copilot_messages").select("id,role").eq("id",b.id).eq("user_id",user!.id).maybeSingle();
   if(readError)return NextResponse.json({error:"Could not save message."},{status:500});
   if(existing&&existing.role!==b.role)return NextResponse.json({error:"Invalid role"},{status:400});
-  const result=existing?await db.from("nexus_copilot_messages").update({content:b.content.trim(),saved:b.saved}).eq("id",b.id).eq("user_id",user!.id):await db.from("nexus_copilot_messages").insert({id:b.id,user_id:user!.id,role:b.role,content:b.content.trim(),saved:b.saved});
+  const result=existing?await db.from("nexus_copilot_messages").update({content:b.content.trim(),saved:b.saved}).eq("id",b.id).eq("user_id",user!.id):await db.from("nexus_copilot_messages").insert({id:b.id,user_id:user!.id,conversation_id:b.conversationId,role:b.role,content:b.content.trim(),saved:b.saved});
   if(result.error)return NextResponse.json({error:"Could not save message."},{status:500});
+  await db.from("nexus_copilot_conversations").update({updated_at:new Date().toISOString()}).eq("id",b.conversationId).eq("user_id",user!.id);
   return NextResponse.json({ok:true});
 }
 export async function DELETE(req:NextRequest) {
   if(!isSameOrigin(req))return NextResponse.json({error:"Forbidden"},{status:403});
   const {user,response}=await requireUser(); if(response)return response;
-  const b=await req.json().catch(()=>null); if(!validId(b?.id))return NextResponse.json({error:"Invalid id"},{status:400});
-  const db=await createClient(); const {data,error}=await db.from("nexus_copilot_messages").delete().eq("id",b.id).eq("user_id",user!.id).select("id");
+  const b=await req.json().catch(()=>null);
+  const db=await createClient();
+  if(validId(b?.conversationId)){
+    const {data,error}=await db.from("nexus_copilot_conversations").delete().eq("id",b.conversationId).eq("user_id",user!.id).select("id");
+    if(error)return NextResponse.json({error:"Could not delete conversation."},{status:500});
+    if(!data?.length)return NextResponse.json({error:"Conversation not found."},{status:404});
+    return NextResponse.json({ok:true});
+  }
+  if(!validId(b?.id))return NextResponse.json({error:"Invalid id"},{status:400});
+  const {data,error}=await db.from("nexus_copilot_messages").delete().eq("id",b.id).eq("user_id",user!.id).select("id");
   if(error)return NextResponse.json({error:"Could not delete message."},{status:500});
   if(!data?.length)return NextResponse.json({error:"Message not found."},{status:404});
   return NextResponse.json({ok:true});
