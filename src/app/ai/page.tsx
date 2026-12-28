@@ -129,6 +129,28 @@ export default function AiAssistancePage() {
     loadHistory();return()=>{active=false;};
   }, []);
 
+  async function regenerateReply() {
+    if(loading || !ready || savedOnly) return;
+    const lastUserIndex = messages.map(m=>m.role).lastIndexOf("user");
+    if(lastUserIndex<0)return;
+    const question=messages[lastUserIndex];
+    const previousReply=messages[lastUserIndex+1]?.role==="assistant"?messages[lastUserIndex+1]:null;
+    if(previousReply && (previousReply.saved || messages.length!==lastUserIndex+2)){setError("Regeneration is only available for the latest unsaved reply.");return;}
+    setLoading(true);setError(null);
+    try {
+      const res=await fetch("/api/ai/copilot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question.text,mode,history:messages.slice(Math.max(0,lastUserIndex-12),lastUserIndex).map(m=>({role:m.role,text:m.text}))})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok||typeof data.reply!=="string"||!data.reply.trim())throw new Error(data.error||"Could not regenerate response.");
+      const next:AiMessage={id:crypto.randomUUID(),role:"assistant",text:data.reply};
+      await store(next);
+      if(previousReply){
+        const del=await fetch("/api/ai/copilot",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:previousReply.id})});
+        if(!del.ok){await fetch("/api/ai/copilot",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:next.id})});throw new Error("Could not replace the old reply.");}
+      }
+      setMessages(prev=>[...prev.filter(m=>m.id!==previousReply?.id),next]);
+    }catch(e){setError(e instanceof Error?e.message:"Regeneration failed.");}finally{setLoading(false);}
+  }
+
   async function sendPrompt(promptText: string) {
     const raw = promptText.trim();
     if (!raw || loading || !ready) return;
@@ -234,6 +256,7 @@ export default function AiAssistancePage() {
                 const isLatestReply = !isUser && m.id === messages[messages.length - 1]?.id;
 
                 const actions = <div className="flex flex-wrap gap-2 text-xs">
+                  {isLatestReply && !savedOnly && !m.saved && <button type="button" disabled={loading} onClick={regenerateReply} className="rounded-md border border-[#E8C97A]/40 px-2 py-1">Regenerate</button>}
                   <button type="button" disabled={busyId===m.id} onClick={()=>handleCopy(m.id,m.text)} className="rounded-md border border-white/20 px-2 py-1">{copiedId===m.id?"Copied":"Copy"}</button>
                   <button type="button" disabled={busyId===m.id} onClick={()=>{setEditing(m);setEditText(m.text);}} className="rounded-md border border-white/20 px-2 py-1">Edit</button>
                   <button type="button" disabled={busyId===m.id} aria-pressed={!!m.saved} onClick={()=>changeMessage(m,m.text,!m.saved)} className="rounded-md border border-[#E8C97A]/40 px-2 py-1">{m.saved?"Saved ✓":"Save"}</button>
