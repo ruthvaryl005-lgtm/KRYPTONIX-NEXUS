@@ -81,7 +81,6 @@ export default function AiAssistancePage() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [mode, setMode] = useState<(typeof CORE_MODES)[number]["id"]>("general");
-  const [savedOnly, setSavedOnly] = useState(false);
   const [input, setInput] = useState("");
   const [shoutMode, setShoutMode] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -108,8 +107,9 @@ export default function AiAssistancePage() {
   }
 
   async function store(m: AiMessage) {
-    const res = await fetch("/api/ai/copilot", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id,conversationId,role:m.role,content:m.text,saved:!!m.saved})});
-    if(!res.ok) throw new Error("Could not save message. Please retry.");
+    if(!conversationId) throw new Error("Conversation is still loading.");
+    const res = await fetch("/api/ai/copilot", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id,conversationId,role:m.role,content:m.text,saved:false})});
+    if(!res.ok) throw new Error("Could not sync chat history.");
   }
   async function removeMessage(m: AiMessage) {
     if(!window.confirm("Delete this message permanently?"))return;
@@ -118,7 +118,7 @@ export default function AiAssistancePage() {
     catch(e){setError(e instanceof Error?e.message:"Delete failed.");}finally{setBusyId(null);}
   }
   async function changeMessage(m:AiMessage, text:string, saved:boolean) {
-    const next={...m,text,saved}; setBusyId(m.id); setError(null);
+    const next={...m,text}; setBusyId(m.id); setError(null);
     try{await store(next);setMessages(prev=>prev.map(x=>x.id===m.id?next:x));setEditing(null);}
     catch(e){setError(e instanceof Error?e.message:"Save failed.");}finally{setBusyId(null);}
   }
@@ -151,12 +151,12 @@ export default function AiAssistancePage() {
   }
 
   async function regenerateReply() {
-    if(loading || !ready || savedOnly) return;
+    if(loading || !ready) return;
     const lastUserIndex = messages.map(m=>m.role).lastIndexOf("user");
     if(lastUserIndex<0)return;
     const question=messages[lastUserIndex];
     const previousReply=messages[lastUserIndex+1]?.role==="assistant"?messages[lastUserIndex+1]:null;
-    if(previousReply && (previousReply.saved || messages.length!==lastUserIndex+2)){setError("Regeneration is only available for the latest unsaved reply.");return;}
+    if(previousReply && messages.length!==lastUserIndex+2){setError("Regeneration is only available for the latest reply.");return;}
     setLoading(true);setError(null);
     try {
       const res=await fetch("/api/ai/copilot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question.text,conversationId,mode,history:messages.slice(Math.max(0,lastUserIndex-12),lastUserIndex).map(m=>({role:m.role,text:m.text}))})});
@@ -181,11 +181,9 @@ export default function AiAssistancePage() {
     setError(null);
     setLoading(true);
     setInput("");
-    setSavedOnly(false);
 
     const userMessage: AiMessage={id:crypto.randomUUID(),role:"user",text:finalPrompt,shout:shoutMode};
-    try {await store(userMessage);setMessages(prev=>[...prev,userMessage]);}
-    catch(e){setError("Message was not saved. Please retry.");setInput(raw);setLoading(false);return;}
+    setMessages(prev=>[...prev,userMessage]);
 
     try {
       const res = await fetch("/api/ai/copilot", {
@@ -196,9 +194,11 @@ export default function AiAssistancePage() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        setMessages(prev=>prev.filter(m=>m.id!==userMessage.id));
         setError(data.error || `Request failed (${res.status}).`);
         return;
       }
+      if(data.conversationId && data.conversationId!==conversationId){setConversationId(data.conversationId);const refresh=await fetch("/api/ai/copilot?conversationId="+encodeURIComponent(data.conversationId),{cache:"no-store"});if(refresh.ok){const history=await refresh.json();setConversations(history.conversations??[]);}}
 
       const reply =
         typeof data.reply === "string"
@@ -209,7 +209,7 @@ export default function AiAssistancePage() {
 
       const assistantMessage:AiMessage={id:crypto.randomUUID(),role:"assistant",text:reply};
       setMessages(prev=>[...prev,assistantMessage]);
-      try{await store(assistantMessage);}catch{setError("Reply displayed but could not be saved.");}
+      try{await store(userMessage);await store(assistantMessage);}catch{console.warn("NEXUS Core chat history sync failed.");}
     } catch {
       setError("Network error talking to KRYPTONIX NEXUS AI.");
     } finally {
@@ -249,10 +249,9 @@ export default function AiAssistancePage() {
           </div>
           <div className="flex flex-wrap gap-2 border-b border-[#C89B3C]/15 px-4 py-2" aria-label="Core intelligence modes">
             {CORE_MODES.map(m=><button key={m.id} type="button" aria-pressed={mode===m.id} onClick={()=>setMode(m.id)} className={`rounded-full border px-3 py-1 text-xs ${mode===m.id?"border-[#E8C97A] bg-[#C89B3C]/20 text-[#E8C97A]":"border-white/20 text-white/70"}`}>{m.label}</button>)}
-            <button type="button" aria-pressed={savedOnly} onClick={()=>setSavedOnly(v=>!v)} className={`rounded-full border px-3 py-1 text-xs ${savedOnly?"border-[#E8C97A] text-[#E8C97A]":"border-white/20 text-white/70"}`}>Saved ({messages.filter(m=>m.saved).length})</button>
           </div>
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-            {savedOnly && !messages.some(m=>m.saved) ? <p className="py-8 text-center text-sm text-white/60">No saved messages yet. Use Save on any message to bookmark it.</p> : messages.length === 0 ? (
+            {messages.length === 0 ? (
               <div className="mx-auto mt-8 max-w-md rounded-3xl border border-[#C89B3C]/25 bg-[#140d1d]/80 p-6 text-center">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E8C97A]">
                   Ready
@@ -274,19 +273,18 @@ export default function AiAssistancePage() {
                 </div>
               </div>
             ) : (
-              messages.filter(m=>!savedOnly||m.saved).map((m) => {
+              messages.map((m) => {
                 const isUser = m.role === "user";
                 const isShout = Boolean(isUser && m.shout);
                 const isLatestReply = !isUser && m.id === messages[messages.length - 1]?.id;
 
                 const actions = <div className="flex flex-wrap gap-2 text-xs">
-                  {isLatestReply && !savedOnly && !m.saved && <button type="button" disabled={loading} onClick={regenerateReply} className="rounded-md border border-[#E8C97A]/40 px-2 py-1">Regenerate</button>}
+                  {isLatestReply && <button type="button" disabled={loading} onClick={regenerateReply} className="rounded-md border border-[#E8C97A]/40 px-2 py-1">Regenerate</button>}
                   <button type="button" disabled={busyId===m.id} onClick={()=>handleCopy(m.id,m.text)} className="rounded-md border border-white/20 px-2 py-1">{copiedId===m.id?"Copied":"Copy"}</button>
                   <button type="button" disabled={busyId===m.id} onClick={()=>{setEditing(m);setEditText(m.text);}} className="rounded-md border border-white/20 px-2 py-1">Edit</button>
-                  <button type="button" disabled={busyId===m.id} aria-pressed={!!m.saved} onClick={()=>changeMessage(m,m.text,!m.saved)} className="rounded-md border border-[#E8C97A]/40 px-2 py-1">{m.saved?"Saved ✓":"Save"}</button>
                   <button type="button" disabled={busyId===m.id} onClick={()=>removeMessage(m)} className="rounded-md border border-red-400/50 px-2 py-1 text-red-200">Delete</button>
                 </div>;
-                if(editing?.id===m.id)return <div key={m.id} className="space-y-2 rounded-xl border border-[#E8C97A]/40 p-3"><textarea aria-label="Edit message" value={editText} onChange={e=>setEditText(e.target.value)} maxLength={8000} className="w-full min-h-28 rounded bg-[#181124] p-3 text-white"/><div className="flex gap-2"><button type="button" disabled={!editText.trim()||busyId===m.id} onClick={()=>changeMessage(m,editText,!!m.saved)} className="rounded border border-[#E8C97A] px-3 py-1">Save changes</button><button type="button" onClick={()=>setEditing(null)} className="px-3 py-1">Cancel</button></div></div>;
+                if(editing?.id===m.id)return <div key={m.id} className="space-y-2 rounded-xl border border-[#E8C97A]/40 p-3"><textarea aria-label="Edit message" value={editText} onChange={e=>setEditText(e.target.value)} maxLength={8000} className="w-full min-h-28 rounded bg-[#181124] p-3 text-white"/><div className="flex gap-2"><button type="button" disabled={!editText.trim()||busyId===m.id} onClick={()=>changeMessage(m,editText,false)} className="rounded border border-[#E8C97A] px-3 py-1">Save changes</button><button type="button" onClick={()=>setEditing(null)} className="px-3 py-1">Cancel</button></div></div>;
                 if (isUser) {
                   return (
                     <div key={m.id} className="flex justify-end">
