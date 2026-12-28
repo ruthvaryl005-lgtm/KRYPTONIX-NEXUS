@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 export type ChatThreadItem = {
   id: number;
@@ -14,7 +15,7 @@ export type ChatEntry = {
   id: number | string;
   threadId: number;
   sender: string;
-  role: "self" | "member" | "system";
+  role: "self" | "person" | "member" | "system";
   body: string;
   createdAt?: string;
   status?: "sending" | "sent" | "delivered";
@@ -130,6 +131,53 @@ export function NexusChatsPanel({
     feedEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, activeId]);
 
+  // Fetch new messages every few seconds so replies appear without tapping Sync.
+  useEffect(() => {
+    if (activeId === null) return;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch(`/api/chats/${activeId}/messages`, { cache: "no-store" });
+        if (!res.ok || stopped) return;
+        const data = await res.json();
+        const incoming: ChatEntry[] = data.messages ?? [];
+        setMessages((prev) => {
+          const known = new Set(prev.map((m) => m.id));
+          const added = incoming.filter((m) => m.threadId === activeId && !known.has(m.id));
+          // Keep existing entries so audio and video do not restart.
+          if (!added.length || prev.some((m) => m.status === "sending")) return prev;
+          return [...prev, ...added];
+        });
+      } catch {
+        // Try again on the next tick.
+      }
+    }, 5000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [activeId]);
+
+  async function addPerson() {
+    if (activeId === null) return;
+    const email = window.prompt("Email of the person to add to this room");
+    if (!email?.trim()) return;
+    setError(null);
+    try {
+      const res = await fetch(`/api/chats/${activeId}/people`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) return setError(data.error || "Could not add that person.");
+      window.alert(`${email.trim()} can now see and reply in this room.`);
+    } catch {
+      setError("Network error adding that person.");
+    }
+  }
+
   async function handleCreateThread(e: React.FormEvent) {
     e.preventDefault();
     const title = newTitle.trim();
@@ -185,18 +233,32 @@ export function NexusChatsPanel({
         setActiveId(targetThreadId);
       }
 
-      if (blobOrFile.size > 20 * 1024 * 1024) {
-        setError("That file is over 20 MB. Choose a shorter clip.");
+      if (blobOrFile.size > 50 * 1024 * 1024) {
+        setError("That file is over 50 MB. Choose a shorter clip.");
         return;
       }
       const caption = shoutMode ? draft.trim().toUpperCase() : draft.trim();
-      const form = new FormData();
-      form.append("file", blobOrFile, `${kind}-note`);
-      form.append("body", caption);
+      const supabase = createClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) {
+        setError("Please sign in again to upload.");
+        return;
+      }
+      const contentType =
+        blobOrFile.type.split(";")[0] || (kind === "video" ? "video/mp4" : "audio/webm");
+      const mediaPath = `${auth.user.id}/${crypto.randomUUID()}`;
+      const upload = await supabase.storage
+        .from("nexus-chat-media")
+        .upload(mediaPath, blobOrFile, { contentType, upsert: false });
+      if (upload.error) {
+        setError(`Upload failed: ${upload.error.message}`);
+        return;
+      }
 
       const res = await fetch(`/api/chats/${targetThreadId}/messages`, {
         method: "POST",
-        body: form,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: caption, mediaPath }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -541,6 +603,15 @@ export function NexusChatsPanel({
           {activeId !== null && (
             <button
               type="button"
+              onClick={addPerson}
+              className="shrink-0 rounded-xl border border-[#C89B3C]/40 px-3 py-1.5 text-xs font-medium text-[#E8C97A]"
+            >
+              Add person
+            </button>
+          )}
+          {activeId !== null && (
+            <button
+              type="button"
               onClick={() => loadMessages(activeId)}
               className="shrink-0 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/80 hover:border-[#E8C97A]/50 hover:text-[#E8C97A]"
             >
@@ -585,6 +656,17 @@ export function NexusChatsPanel({
                           isShout ? "nexus-sent-rainbow--shout" : "",
                         ].join(" ")}
                       >
+                        <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                        {m.mediaUrl && m.mediaType?.startsWith("audio/") && (
+                          <audio controls src={m.mediaUrl} className="mt-2 max-w-full" />
+                        )}
+                        {m.mediaUrl && m.mediaType?.startsWith("video/") && (
+                          <video controls playsInline src={m.mediaUrl} className="mt-2 max-w-full rounded-xl" />
+                        )}
+                      </div>
+                    ) : m.role === "person" ? (
+                      <div className="max-w-[82%] rounded-2xl rounded-bl-sm border border-white/15 bg-[#1c1328] px-4 py-2.5 text-sm text-white sm:max-w-[70%]">
+                        <p className="mb-1 text-[10px] font-semibold text-[#E8C97A]">{m.sender}</p>
                         <p className="whitespace-pre-wrap break-words">{m.body}</p>
                         {m.mediaUrl && m.mediaType?.startsWith("audio/") && (
                           <audio controls src={m.mediaUrl} className="mt-2 max-w-full" />
