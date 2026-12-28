@@ -106,9 +106,9 @@ export default function AiAssistancePage() {
     setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
   }
 
-  async function store(m: AiMessage) {
-    if(!conversationId) throw new Error("Conversation is still loading.");
-    const res = await fetch("/api/ai/copilot", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id,conversationId,role:m.role,content:m.text,saved:false})});
+  async function store(m: AiMessage, threadId: string | null = conversationId) {
+    if(!threadId) throw new Error("Conversation is still loading.");
+    const res = await fetch("/api/ai/copilot", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id,conversationId:threadId,role:m.role,content:m.text,saved:false})});
     if(!res.ok) throw new Error("Could not sync chat history.");
   }
   async function removeMessage(m: AiMessage) {
@@ -209,7 +209,7 @@ export default function AiAssistancePage() {
 
       const assistantMessage:AiMessage={id:crypto.randomUUID(),role:"assistant",text:reply};
       setMessages(prev=>[...prev,assistantMessage]);
-      try{await store(userMessage);await store(assistantMessage);}catch{console.warn("NEXUS Core chat history sync failed.");}
+      try{await store(userMessage,data.conversationId??conversationId);await store(assistantMessage,data.conversationId??conversationId);const refresh=await fetch("/api/ai/copilot?conversationId="+encodeURIComponent(data.conversationId??conversationId??""),{cache:"no-store"});if(refresh.ok){const history=await refresh.json();setConversations(history.conversations??[]);}}catch{console.warn("NEXUS Core chat history sync failed.");}
     } catch {
       setError("Network error talking to KRYPTONIX NEXUS AI.");
     } finally {
