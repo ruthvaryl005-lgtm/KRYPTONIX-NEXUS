@@ -12,6 +12,8 @@ type AiMessage = {
   saved?: boolean;
 };
 
+type Conversation = { id: string; title: string; created_at: string; updated_at: string };
+
 type ParsedSection = {
   heading: string | null;
   lines: string[];
@@ -75,7 +77,8 @@ const STARTERS = [
 ];
 
 export default function AiAssistancePage() {
-  const [threadId, setThreadId] = useState<number | null>(null);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [mode, setMode] = useState<(typeof CORE_MODES)[number]["id"]>("general");
   const [savedOnly, setSavedOnly] = useState(false);
@@ -105,7 +108,7 @@ export default function AiAssistancePage() {
   }
 
   async function store(m: AiMessage) {
-    const res = await fetch("/api/ai/copilot", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id,role:m.role,content:m.text,saved:!!m.saved})});
+    const res = await fetch("/api/ai/copilot", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:m.id,conversationId,role:m.role,content:m.text,saved:!!m.saved})});
     if(!res.ok) throw new Error("Could not save message. Please retry.");
   }
   async function removeMessage(m: AiMessage) {
@@ -122,12 +125,30 @@ export default function AiAssistancePage() {
   useEffect(() => {
     let active=true;
     async function loadHistory(){
-      try{const res=await fetch("/api/ai/copilot",{cache:"no-store"});if(!res.ok)throw new Error("Could not load saved messages.");const data=await res.json();if(active&&Array.isArray(data.messages))setMessages(data.messages.map((m:{id:string;role:"user"|"assistant";content:string;saved:boolean})=>({id:m.id,role:m.role,text:m.content,saved:m.saved})));}
+      try{const res=await fetch("/api/ai/copilot",{cache:"no-store"});if(!res.ok)throw new Error("Could not load conversations.");const data=await res.json();if(active){setConversations(data.conversations??[]);setConversationId(data.conversationId??null);if(Array.isArray(data.messages))setMessages(data.messages.map((m:{id:string;role:"user"|"assistant";content:string;saved:boolean})=>({id:m.id,role:m.role,text:m.content,saved:m.saved})));}}
       catch(e){if(active)setError(e instanceof Error?e.message:"Could not load history.");}
       finally{if(active)setReady(true);}
     }
     loadHistory();return()=>{active=false;};
   }, []);
+
+  async function switchConversation(id:string) {
+    if(id===conversationId)return;
+    setReady(false);setError(null);setEditing(null);setSavedOnly(false);
+    try{const res=await fetch("/api/ai/copilot?conversationId="+encodeURIComponent(id),{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not open conversation.");setConversationId(data.conversationId);setMessages((data.messages??[]).map((m:{id:string;role:"user"|"assistant";content:string;saved:boolean})=>({id:m.id,role:m.role,text:m.content,saved:m.saved})));setConversations(data.conversations??conversations);}
+    catch(e){setError(e instanceof Error?e.message:"Could not switch conversation.");}
+    finally{setReady(true);}
+  }
+  async function createConversation() {
+    setError(null);
+    try{const res=await fetch("/api/ai/copilot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create"})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not create conversation.");const next=data.conversation as Conversation;setConversations(prev=>[next,...prev]);setConversationId(next.id);setMessages([]);setSavedOnly(false);setEditing(null);}
+    catch(e){setError(e instanceof Error?e.message:"Could not create conversation.");}
+  }
+  async function deleteConversation() {
+    if(!conversationId||!window.confirm("Delete this entire conversation and all its messages?"))return;
+    try{const res=await fetch("/api/ai/copilot",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({conversationId})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not delete conversation.");const remaining=conversations.filter(x=>x.id!==conversationId);setConversations(remaining);if(remaining.length){await switchConversation(remaining[0].id);}else{await createConversation();}}
+    catch(e){setError(e instanceof Error?e.message:"Could not delete conversation.");}
+  }
 
   async function regenerateReply() {
     if(loading || !ready || savedOnly) return;
@@ -138,7 +159,7 @@ export default function AiAssistancePage() {
     if(previousReply && (previousReply.saved || messages.length!==lastUserIndex+2)){setError("Regeneration is only available for the latest unsaved reply.");return;}
     setLoading(true);setError(null);
     try {
-      const res=await fetch("/api/ai/copilot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question.text,mode,history:messages.slice(Math.max(0,lastUserIndex-12),lastUserIndex).map(m=>({role:m.role,text:m.text}))})});
+      const res=await fetch("/api/ai/copilot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question.text,conversationId,mode,history:messages.slice(Math.max(0,lastUserIndex-12),lastUserIndex).map(m=>({role:m.role,text:m.text}))})});
       const data=await res.json().catch(()=>({}));
       if(!res.ok||typeof data.reply!=="string"||!data.reply.trim())throw new Error(data.error||"Could not regenerate response.");
       const next:AiMessage={id:crypto.randomUUID(),role:"assistant",text:data.reply};
@@ -170,17 +191,13 @@ export default function AiAssistancePage() {
       const res = await fetch("/api/ai/copilot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: finalPrompt, mode, history: messages.slice(-12).map(m => ({ role: m.role, text: m.text })) }),
+        body: JSON.stringify({ prompt: finalPrompt, conversationId, mode, history: messages.slice(-12).map(m => ({ role: m.role, text: m.text })) }),
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || `Request failed (${res.status}).`);
         return;
-      }
-
-      if (typeof data.threadId === "number") {
-        setThreadId(data.threadId);
       }
 
       const reply =
@@ -223,6 +240,13 @@ export default function AiAssistancePage() {
             ))}
           </nav>
 
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#C89B3C]/15 px-4 py-2">
+            <select aria-label="Conversation" value={conversationId??""} onChange={e=>switchConversation(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/20 bg-[#181124] px-3 py-2 text-xs text-white">
+              {conversations.map(thread=><option key={thread.id} value={thread.id}>{thread.title}</option>)}
+            </select>
+            <button type="button" onClick={createConversation} className="rounded-lg border border-[#E8C97A]/50 px-3 py-2 text-xs text-[#E8C97A]">+ New chat</button>
+            <button type="button" onClick={deleteConversation} className="rounded-lg border border-red-400/40 px-3 py-2 text-xs text-red-200">Delete chat</button>
+          </div>
           <div className="flex flex-wrap gap-2 border-b border-[#C89B3C]/15 px-4 py-2" aria-label="Core intelligence modes">
             {CORE_MODES.map(m=><button key={m.id} type="button" aria-pressed={mode===m.id} onClick={()=>setMode(m.id)} className={`rounded-full border px-3 py-1 text-xs ${mode===m.id?"border-[#E8C97A] bg-[#C89B3C]/20 text-[#E8C97A]":"border-white/20 text-white/70"}`}>{m.label}</button>)}
             <button type="button" aria-pressed={savedOnly} onClick={()=>setSavedOnly(v=>!v)} className={`rounded-full border px-3 py-1 text-xs ${savedOnly?"border-[#E8C97A] text-[#E8C97A]":"border-white/20 text-white/70"}`}>Saved ({messages.filter(m=>m.saved).length})</button>
