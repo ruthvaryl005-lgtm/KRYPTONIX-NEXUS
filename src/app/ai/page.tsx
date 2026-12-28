@@ -1,6 +1,7 @@
 "use client";
 
 import { SignOutButton } from "@/components/auth/SignOutButton";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type AiMessage = {
@@ -65,8 +66,9 @@ function parseAssistantSections(raw: string): {
 }
 
 const STARTERS = [
+  "Which products are low on stock?",
+  "Summarise my recent sales",
   "Build a startup strategy",
-  "How can I improve cash flow?",
   "Create a marketing plan",
 ];
 
@@ -179,12 +181,20 @@ export default function AiAssistancePage() {
           <header className="flex items-center justify-between border-b border-[#C89B3C]/20 bg-[#120c19]/85 px-4 py-3">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#E8C97A]">
-                Business Intelligence Copilot
+                Central Intelligence
               </p>
-              <h1 className="text-base font-bold text-white">KRYPTONIX NEXUS AI</h1>
+              <h1 className="text-base font-bold text-white">NEXUS Core</h1>
             </div>
             <SignOutButton />
           </header>
+
+          <nav className="flex gap-2 border-b border-[#C89B3C]/15 px-4 py-2 text-xs">
+            {[["/", "Overview"], ["/pos", "Open POS"], ["/chats", "Open Chats"]].map(([href, label]) => (
+              <Link key={href} href={href} className="rounded-full border border-[#C89B3C]/40 px-3 py-1 text-[#E8C97A]">
+                {label}
+              </Link>
+            ))}
+          </nav>
 
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
             {messages.length === 0 ? (
@@ -193,7 +203,7 @@ export default function AiAssistancePage() {
                   Ready
                 </p>
                 <p className="mt-2 text-sm text-white/75">
-                  Ask about strategy, marketing, finance, technology, or operations.
+                  Ask about your products and sales, or about strategy, marketing, finance and operations.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {STARTERS.map((chip) => (
