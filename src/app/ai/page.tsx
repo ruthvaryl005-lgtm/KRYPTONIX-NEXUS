@@ -293,10 +293,7 @@ export default function AiAssistancePage() {
                             <span className="h-1.5 w-1.5 rounded-full bg-[#E8C97A]" />
                             KRYPTONIX AI
                           </span>
-                          <div className="flex items-center gap-2">
-                            {actions}
-                            <span className="text-[10px] text-white/50">Online</span>
-                          </div>
+                          <span className="text-[10px] text-white/50">Online</span>
                         </div>
 
                         {intro.length > 0 && (
@@ -333,6 +330,9 @@ export default function AiAssistancePage() {
                             {cleanAiText(m.text)}
                           </p>
                         )}
+                        <div className="mt-3 border-t border-[#E8C97A]/20 pt-3">
+                          {actions}
+                        </div>
                       </div>
                     </div>
                   </div>
