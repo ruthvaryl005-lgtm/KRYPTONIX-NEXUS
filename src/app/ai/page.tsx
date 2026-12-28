@@ -134,14 +134,14 @@ export default function AiAssistancePage() {
 
   async function switchConversation(id:string) {
     if(id===conversationId)return;
-    setReady(false);setError(null);setEditing(null);setSavedOnly(false);
+    setReady(false);setError(null);setEditing(null);
     try{const res=await fetch("/api/ai/copilot?conversationId="+encodeURIComponent(id),{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not open conversation.");setConversationId(data.conversationId);setMessages((data.messages??[]).map((m:{id:string;role:"user"|"assistant";content:string;saved:boolean})=>({id:m.id,role:m.role,text:m.content,saved:m.saved})));setConversations(data.conversations??conversations);}
     catch(e){setError(e instanceof Error?e.message:"Could not switch conversation.");}
     finally{setReady(true);}
   }
   async function createConversation() {
     setError(null);
-    try{const res=await fetch("/api/ai/copilot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create"})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not create conversation.");const next=data.conversation as Conversation;setConversations(prev=>[next,...prev]);setConversationId(next.id);setMessages([]);setSavedOnly(false);setEditing(null);}
+    try{const res=await fetch("/api/ai/copilot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create"})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not create conversation.");const next=data.conversation as Conversation;setConversations(prev=>[next,...prev]);setConversationId(next.id);setMessages([]);setEditing(null);}
     catch(e){setError(e instanceof Error?e.message:"Could not create conversation.");}
   }
   async function deleteConversation() {
