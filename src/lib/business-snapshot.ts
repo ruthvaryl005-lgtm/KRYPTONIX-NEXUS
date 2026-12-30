@@ -23,7 +23,7 @@ export async function businessSnapshot() {
     if (!store) return "The user has not created a store yet, so there are no business records.";
 
     const [products, orders] = await Promise.all([
-      db.from("nexus_pos_products").select("*").eq("store_id", store.id).limit(200),
+      db.from("nexus_pos_products").select("*").eq("store_id", store.id).eq("active", true).limit(200),
       db.from("nexus_pos_orders").select("*,nexus_pos_order_items(*)").eq("store_id", store.id)
         .order("created_at", { ascending: false }).limit(50),
     ]);
