@@ -8,6 +8,7 @@ const navItems = [
   { href: "/pos", label: "POS Terminal", shortLabel: "POS" },
   { href: "/chats", label: "Chats", shortLabel: "Chats" },
   { href: "/ai", label: "NEXUS Core", shortLabel: "Core" },
+  { href: "/tools", label: "Tools", shortLabel: "Tools" },
 ];
 
 export default function Navbar() {
@@ -43,7 +44,9 @@ export default function Navbar() {
               const active =
                 item.href === "/"
                   ? pathname === "/"
-                  : pathname.startsWith(item.href);
+                  : item.href === "/tools"
+                    ? /^\/(tools|architect|insight|vault|images)/.test(pathname)
+                    : pathname.startsWith(item.href);
 
               return (
                 <Link
