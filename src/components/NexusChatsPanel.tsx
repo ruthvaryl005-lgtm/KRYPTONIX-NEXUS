@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { CallBar } from "@/components/call-bar";
 
 export type ChatThreadItem = {
   id: number;
@@ -619,6 +620,9 @@ export function NexusChatsPanel({
             </button>
           )}
         </header>
+        <div className="px-4 pt-2">
+          <CallBar threadId={activeId} />
+        </div>
 
         {/* Message Stream */}
         <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
