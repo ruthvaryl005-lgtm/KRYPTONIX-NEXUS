@@ -67,12 +67,18 @@ function parseAssistantSections(raw: string): {
   return { intro, sections };
 }
 
-const CORE_MODES = [{id:"general",label:"General"},{id:"strategy",label:"Strategy"},{id:"research",label:"Research"},{id:"technical",label:"Technical"}] as const;
+const CORE_MODES = [{id:"general",label:"General"},{id:"strategy",label:"Strategy"},{id:"research",label:"Research"},{id:"technical",label:"Technical"},{id:"architect",label:"Architect"}] as const;
 const STARTERS = [
   "Which products are low on stock?",
   "Summarise my recent sales",
   "Build a startup strategy",
   "Create a marketing plan",
+];
+
+const ARCHITECT_STARTERS = [
+  "Plan a new app with me",
+  "Plan the next feature for KRYPTONIX NEXUS",
+  "Design a database for bookings",
 ];
 
 export default function AiAssistancePage() {
@@ -278,7 +284,7 @@ export default function AiAssistancePage() {
                   Ask about business, technology, research or strategy. Choose an intelligence mode above.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {STARTERS.map((chip) => (
+                  {(mode === "architect" ? ARCHITECT_STARTERS : STARTERS).map((chip) => (
                     <button
                       key={chip}
                       type="button"

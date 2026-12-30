@@ -1,6 +1,7 @@
 "use client";
 
 import { loadPos } from "@/lib/pos-client";
+import { ProductManager } from "@/components/product-manager";
 import { PosSetup } from "@/components/pos-setup";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -131,6 +132,14 @@ export default function PosPage() {
 
         {error && <p className="text-sm text-rose-300">{error}</p>}
         {!loading && !error && <PosSetup storeId={storeId} onSaved={refreshData} />}
+
+        <ProductManager
+          products={products}
+          onChanged={() => {
+            setCart([]); // prices or stock may have changed
+            refreshData();
+          }}
+        />
 
         <section className="space-y-2 pt-2">
           <h2 className="text-xs font-semibold uppercase tracking-widest text-zinc-400">
