@@ -3,6 +3,7 @@ import Link from "next/link";
 const tools = [
   ["/architect", "NEXUS Architect", "Turn an idea into a software plan."],
   ["/insight", "NEXUS Insight", "See your sales figures and analyse data."],
+  ["/vision", "NEXUS Vision", "Ask about a photo or a PDF."],
   ["/vault", "NEXUS Vault", "Keep your own files private."],
   ["/images", "NEXUS Pictures", "Make a picture from a description."],
   ["/calls", "NEXUS Calls", "Save numbers and call them from your phone."],
