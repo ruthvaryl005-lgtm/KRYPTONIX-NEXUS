@@ -38,7 +38,7 @@ export default function VisionPage() {
       <p className="text-sm text-slate-300">The file is sent to Google Gemini. Leave out IDs, bank details and other private papers.</p>
       <form onSubmit={ask} className="mt-4 space-y-3">
         <label className="block rounded-2xl border border-dashed border-amber-500/40 p-4 text-sm text-slate-200">
-          Photo or PDF, up to 8 MB
+          Photo or PDF, up to 16 MB
           <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="mt-2 block" onChange={(e) => {
             setFile(e.target.files?.[0] ?? null);
             setReply("");
