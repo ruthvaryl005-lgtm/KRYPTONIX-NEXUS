@@ -16,7 +16,7 @@ export default function ToolsPage() {
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {tools.map(([href, name, text]) => (
           <Link key={href} href={href} className="rounded-2xl border border-amber-500/30 bg-[#140d1d] p-4">
-            <p className="font-semibold text-amber-200">{name}</p>
+            <p className={`font-semibold ${href === "/calls" ? "kx-call-text" : "text-amber-200"}`}>{name}</p>
             <p className="mt-1 text-sm text-slate-300">{text}</p>
           </Link>
         ))}

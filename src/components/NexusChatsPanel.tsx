@@ -752,7 +752,7 @@ export function NexusChatsPanel({
                 type="button"
                 onClick={() => videoInputRef.current?.click()}
                 disabled={sending || mediaUploading || isRecording}
-                className="shrink-0 rounded-full border border-[#C89B3C]/40 bg-[#181124] px-2.5 py-1 text-[10px] font-semibold text-[#E8C97A] transition hover:border-[#E8C97A] disabled:opacity-45 sm:text-[11px]"
+                className="kx-call shrink-0 rounded-full px-2.5 py-1 text-[10px] disabled:opacity-45 sm:text-[11px]"
               >
                 {mediaUploading ? "Uploading..." : "Video"}
               </button>
@@ -764,7 +764,7 @@ export function NexusChatsPanel({
                   "shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition disabled:opacity-45 sm:text-[11px]",
                   isRecording
                     ? "animate-pulse border-rose-400/70 bg-rose-500/20 text-rose-200"
-                    : "border-[#C89B3C]/40 bg-[#181124] text-[#E8C97A] hover:border-[#E8C97A]",
+                    : "kx-call",
                 ].join(" ")}
               >
                 {isRecording ? "Stop Voice" : "Voice"}
