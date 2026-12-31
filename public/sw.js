@@ -1,4 +1,4 @@
-// Shows call alerts while the app is open in the background.
+// Opens the app when a call or Flow alert is tapped.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
