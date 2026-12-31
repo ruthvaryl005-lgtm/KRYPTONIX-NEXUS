@@ -2,7 +2,7 @@
 
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type AiMessage = {
   id: string;
@@ -95,6 +95,41 @@ export default function AiAssistancePage() {
   const [editText, setEditText] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const voiceTurn = useRef(false);
+
+  // Read the reply aloud only when the question was spoken.
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!voiceTurn.current || last?.role !== "assistant" || !window.speechSynthesis) return;
+    voiceTurn.current = false;
+    const speech = new SpeechSynthesisUtterance(cleanAiText(last.text));
+    speech.onend = speech.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(speech);
+  }, [messages]);
+
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+
+  function talk() {
+    const w = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+    const Recognition = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Recognition) return setError("Talking is not supported in this browser. Try Chrome.");
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+    const recognition = new Recognition();
+    recognition.lang = "en-KE";
+    recognition.onresult = (e: any) => {
+      voiceTurn.current = true;
+      sendPrompt(String(e.results[0][0].transcript));
+    };
+    recognition.onerror = () => setError("I could not hear that. Allow the microphone and try again.");
+    recognition.onend = () => setListening(false);
+    setError(null);
+    setListening(true);
+    recognition.start();
+  }
 
   async function handleCopy(id: string, text: string) {
     try {
@@ -423,6 +458,16 @@ export default function AiAssistancePage() {
               <span>Built by Ruth</span>
             </div>
 
+            <div className="mb-2 flex gap-2 text-xs">
+              <button type="button" onClick={talk} disabled={!ready || loading || listening} className="rounded-full border border-[#E8C97A]/50 px-4 py-2 font-semibold text-[#E8C97A] disabled:opacity-45">
+                {listening ? "Listening..." : "Talk to Core"}
+              </button>
+              {speaking && (
+                <button type="button" onClick={() => { window.speechSynthesis.cancel(); setSpeaking(false); }} className="rounded-full border border-white/30 px-4 py-2 text-white">
+                  Stop speaking
+                </button>
+              )}
+            </div>
             <div className="flex gap-2">
               <input
                 value={input}

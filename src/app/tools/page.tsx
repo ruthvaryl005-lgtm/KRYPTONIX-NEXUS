@@ -5,6 +5,7 @@ const tools = [
   ["/insight", "NEXUS Insight", "See your sales figures and analyse data."],
   ["/vault", "NEXUS Vault", "Keep your own files private."],
   ["/images", "NEXUS Pictures", "Make a picture from a description."],
+  ["/calls", "NEXUS Calls", "Save numbers and call them from your phone."],
 ];
 
 export default function ToolsPage() {
