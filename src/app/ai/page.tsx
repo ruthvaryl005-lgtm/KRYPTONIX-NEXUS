@@ -119,16 +119,37 @@ export default function AiAssistancePage() {
     window.speechSynthesis?.cancel();
     setSpeaking(false);
     const recognition = new Recognition();
+    let heard = false;
     recognition.lang = "en-KE";
     recognition.onresult = (e: any) => {
+      heard = true;
       voiceTurn.current = true;
       sendPrompt(String(e.results[0][0].transcript));
     };
-    recognition.onerror = () => setError("I could not hear that. Allow the microphone and try again.");
-    recognition.onend = () => setListening(false);
+    const reasons: Record<string, string> = {
+      "not-allowed": "The microphone is blocked. Allow it for this site in your browser settings.",
+      "service-not-allowed": "This browser blocks speech recognition. Open the site in Chrome.",
+      "no-speech": "I did not hear anything. Tap Talk to Core and speak straight away.",
+      "audio-capture": "No microphone was found, or another app is using it.",
+      network: "Speech recognition needs an internet connection. Check yours and try again.",
+      "language-not-supported": "Speech recognition does not support this language here.",
+    };
+    recognition.onerror = (e: any) => {
+      heard = true;
+      setError(reasons[e.error] ?? `Voice did not work (${e.error}).`);
+    };
+    recognition.onend = () => {
+      setListening(false);
+      if (!heard) setError(reasons["no-speech"]);
+    };
     setError(null);
     setListening(true);
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      setError("Voice could not start. Reload the page and try again.");
+    }
   }
 
   async function handleCopy(id: string, text: string) {

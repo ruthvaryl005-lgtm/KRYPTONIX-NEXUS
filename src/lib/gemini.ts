@@ -11,7 +11,7 @@ export function allowed(id: string) {
   return ++v.count <= 8;
 }
 
-export async function askGemini(system: string, prompt: string) {
+export async function askGemini(system: string, prompt: string, file?: { mimeType: string; data: string }) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { error: "AI is not configured on the server." };
   const models = [process.env.GEMINI_MODEL || "gemini-3.5-flash-lite", process.env.GEMINI_FALLBACK_MODEL]
@@ -24,7 +24,7 @@ export async function askGemini(system: string, prompt: string) {
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          contents: [{ role: "user", parts: [...(file ? [{ inlineData: file }] : []), { text: prompt }] }],
           generationConfig: { temperature: 0.4, maxOutputTokens: 8192 },
         }),
         signal: AbortSignal.timeout(60000),

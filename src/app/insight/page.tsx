@@ -7,6 +7,8 @@ type Summary = {
   total: number;
   orders: number;
   capped: boolean;
+  period: number;
+  previous: number | null;
   days: [string, number][];
   methods: [string, number][];
   top: [string, { quantity: number; cents: number }][];
@@ -23,16 +25,36 @@ export default function InsightPage() {
   const [reply, setReply] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [period, setPeriod] = useState(30);
 
   useEffect(() => {
-    fetch("/api/insight", { cache: "no-store" })
+    fetch(`/api/insight?days=${period}`, { cache: "no-store" })
       .then(async (res) => {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error);
         setSummary(body);
       })
       .catch((e) => setError(e.message || "Could not load your figures."));
-  }, []);
+  }, [period]);
+
+  function download() {
+    if (!summary) return;
+    // A leading quote stops spreadsheets reading a name as a formula.
+    const cell = (v: string | number) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const rows: (string | number)[][] = [
+      ["Day", "Sales (KES)"],
+      ...summary.days.map(([day, v]) => [day, v / 100]),
+      [],
+      ["Best seller", "Sold", "Sales before tax (KES)"],
+      ...summary.top.map(([name, v]) => [name, v.quantity, v.cents / 100]),
+    ];
+    const url = URL.createObjectURL(new Blob([rows.map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nexus-sales-${summary.period}-days.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function ask(e: React.FormEvent) {
     e.preventDefault();
@@ -63,9 +85,24 @@ export default function InsightPage() {
       {summary && !summary.store && <p className="text-sm text-slate-300">Create a store in POS to see sales figures.</p>}
       {summary?.store && (
         <>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {[7, 30, 90].map((n) => (
+              <button key={n} type="button" onClick={() => setPeriod(n)} className={`rounded-full border px-3 py-1 ${period === n ? "border-amber-400 bg-amber-400 text-black" : "border-amber-400/50"}`}>
+                {n} days
+              </button>
+            ))}
+            <button type="button" onClick={download} className="rounded-full border border-amber-400/50 px-3 py-1">Download CSV</button>
+          </div>
           <div className={card}>
-            <p className="text-sm text-slate-300">{summary.store}: paid sales, last 30 days</p>
+            <p className="text-sm text-slate-300">{summary.store}: paid sales, last {summary.period} days</p>
             <p className="text-2xl font-bold text-amber-200">{kes(summary.total)}</p>
+            {summary.previous !== null && (
+              <p className="text-sm text-slate-300">
+                {summary.previous === 0
+                  ? "No sales in the period before."
+                  : `${summary.total >= summary.previous ? "Up" : "Down"} ${Math.abs(Math.round(((summary.total - summary.previous) / summary.previous) * 100))}% on the ${summary.period} days before.`}
+              </p>
+            )}
             <p className="text-sm text-slate-300">
               {summary.orders} orders{summary.capped ? " (only the latest 1,000 are counted)" : ""}
               {summary.methods.map(([m, v]) => ` · ${m}: ${kes(v)}`)}
@@ -101,6 +138,11 @@ export default function InsightPage() {
         <p className="text-xs text-slate-400">
           Uses your store records, or your own data if you add some. It is sent to Google Gemini, so leave out private details.
         </p>
+        <div className="flex flex-wrap gap-2 text-xs">
+          {["What should I restock first?", "Which product earns the most?", "How can I increase sales?"].map((q) => (
+            <button key={q} type="button" onClick={() => setQuestion(q)} className="rounded-full border border-white/20 px-3 py-1">{q}</button>
+          ))}
+        </div>
         <textarea required maxLength={8000} rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Your question" className="w-full rounded-xl border border-white/15 bg-[#181124] p-3 text-sm text-white" />
         <textarea maxLength={50000} rows={3} value={data} onChange={(e) => setData(e.target.value)} placeholder="Optional: paste your own data" className="w-full rounded-xl border border-white/15 bg-[#181124] p-3 text-sm text-white" />
         <label className="block text-xs text-slate-300">

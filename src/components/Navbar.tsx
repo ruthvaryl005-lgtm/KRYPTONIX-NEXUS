@@ -45,7 +45,7 @@ export default function Navbar() {
                 item.href === "/"
                   ? pathname === "/"
                   : item.href === "/tools"
-                    ? /^\/(tools|architect|insight|vault|images|calls)/.test(pathname)
+                    ? /^\/(tools|architect|insight|vault|images|calls|vision)/.test(pathname)
                     : pathname.startsWith(item.href);
 
               return (
