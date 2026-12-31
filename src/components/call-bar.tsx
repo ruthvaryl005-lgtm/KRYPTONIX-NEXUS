@@ -31,7 +31,83 @@ function gathered(pc: RTCPeerConnection) {
   });
 }
 
+const START = "nexus-start-call";
+
+// Buttons shown inside a chat room. The call itself lives in CallCenter.
 export function CallBar({ threadId }: { threadId: number | null }) {
+  const [canAsk, setCanAsk] = useState(false);
+  useEffect(() => {
+    setCanAsk("Notification" in window && "serviceWorker" in navigator && Notification.permission === "default");
+  }, []);
+  if (threadId === null) return null;
+  const button = "rounded-full border border-amber-400/50 px-4 py-2 text-sm font-semibold text-amber-200";
+  const start = (video: boolean) => window.dispatchEvent(new CustomEvent(START, { detail: { threadId, video } }));
+  return (
+    <div className="mb-2 flex flex-wrap gap-2">
+      <button type="button" onClick={() => start(false)} className={button}>Voice call</button>
+      <button type="button" onClick={() => start(true)} className={button}>Video call</button>
+      {canAsk && (
+        <button type="button" onClick={() => Notification.requestPermission().then(() => setCanAsk(false))} className={button}>
+          Turn on call alerts
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Sound, vibration and, when the app is in the background, a notification.
+function useRinging(ringing: boolean, video: boolean) {
+  const audio = useRef<AudioContext | null>(null);
+  useEffect(() => {
+    // Browsers only allow sound after the page has been touched once.
+    const unlock = () => {
+      audio.current ||= new AudioContext();
+      audio.current.resume();
+    };
+    window.addEventListener("pointerdown", unlock);
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+  useEffect(() => {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!ringing) return;
+    const ring = () => {
+      navigator.vibrate?.([500, 200, 500]);
+      const ctx = audio.current;
+      if (!ctx) return;
+      for (const [at, pitch] of [[0, 880], [0.45, 660]]) {
+        const tone = ctx.createOscillator();
+        const volume = ctx.createGain();
+        tone.frequency.value = pitch;
+        volume.gain.value = 0.2;
+        tone.connect(volume).connect(ctx.destination);
+        tone.start(ctx.currentTime + at);
+        tone.stop(ctx.currentTime + at + 0.35);
+      }
+    };
+    ring();
+    const timer = setInterval(ring, 2000);
+    let shown = true;
+    if (document.hidden && "Notification" in window && Notification.permission === "granted")
+      navigator.serviceWorker?.ready.then((worker) => {
+        if (shown) worker.showNotification(`Incoming ${video ? "video" : "voice"} call`, {
+          body: "Tap to open KRYPTONIX NEXUS",
+          tag: "nexus-call",
+        });
+      });
+    return () => {
+      shown = false;
+      clearInterval(timer);
+      navigator.vibrate?.(0);
+      navigator.serviceWorker?.getRegistration()
+        .then((r) => r?.getNotifications({ tag: "nexus-call" }))
+        .then((list) => list?.forEach((n) => n.close()));
+    };
+  }, [ringing, video]);
+}
+
+export function CallCenter() {
   const [call, setCall] = useState<Call | null>(null);
   const [error, setError] = useState("");
   const [muted, setMuted] = useState(false);
@@ -102,8 +178,8 @@ export function CallBar({ threadId }: { threadId: number | null }) {
     return pc;
   }
 
-  async function start(video: boolean) {
-    if (threadId === null || callRef.current) return;
+  async function start(threadId: number, video: boolean) {
+    if (callRef.current) return;
     const c: Call = { id: crypto.randomUUID(), thread: threadId, video, phase: "calling" };
     setError("");
     update(c);
@@ -140,6 +216,17 @@ export function CallBar({ threadId }: { threadId: number | null }) {
       close();
     }
   }
+
+  useRinging(call?.phase === "ringing", Boolean(call?.video));
+
+  useEffect(() => {
+    const onStart = (e: Event) => {
+      const { threadId, video } = (e as CustomEvent<{ threadId: number; video: boolean }>).detail;
+      start(threadId, video);
+    };
+    window.addEventListener(START, onStart);
+    return () => window.removeEventListener(START, onStart);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Attach streams once the video elements are on screen.
   useEffect(() => {
@@ -195,16 +282,13 @@ export function CallBar({ threadId }: { threadId: number | null }) {
   }, [call?.id, call?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const button = "rounded-full border px-4 py-2 text-sm font-semibold";
-  return (
-    <div className="mb-2">
-      {threadId !== null && !call && (
-        <div className="flex gap-2">
-          <button type="button" onClick={() => start(false)} className={`${button} border-amber-400/50 text-amber-200`}>Voice call</button>
-          <button type="button" onClick={() => start(true)} className={`${button} border-amber-400/50 text-amber-200`}>Video call</button>
-        </div>
-      )}
-      {error && <p className="mt-1 text-sm text-red-300">{error}</p>}
-      {call && createPortal(
+  if (!call)
+    return error ? (
+      <button type="button" onClick={() => setError("")} className="fixed bottom-4 left-4 right-4 z-[60] rounded-xl border border-red-400/50 bg-[#1b0d12] p-3 text-sm text-red-200">
+        {error} (tap to close)
+      </button>
+    ) : null;
+  return createPortal(
         <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-[#07060a]/95 p-4">
           <p className="text-lg text-amber-100">
             {call.phase === "ringing" ? `Incoming ${call.video ? "video" : "voice"} call` : call.phase === "calling" ? "Calling..." : "On a call"}
@@ -226,8 +310,6 @@ export function CallBar({ threadId }: { threadId: number | null }) {
             </button>
           </div>
         </div>,
-        document.body
-      )}
-    </div>
+    document.body
   );
 }

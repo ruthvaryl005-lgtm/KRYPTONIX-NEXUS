@@ -1,3 +1,4 @@
+import { CallCenter } from "@/components/call-bar";
 import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import "./globals.css";
@@ -16,7 +17,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="min-h-screen bg-[#07060a] text-slate-100 antialiased">
         <Navbar />
-        <main>{children}</main>
+        <main>{children}<CallCenter /></main>
       </body>
     </html>
   );
