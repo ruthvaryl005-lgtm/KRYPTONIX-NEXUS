@@ -346,3 +346,31 @@ svg {
   animation: kx-twinkle var(--dur, 3.2s) ease-in-out var(--delay, 0s) infinite;
   pointer-events: none;
 }
+
+/* Gold and rainbow shimmer for everything to do with calls, voice and video. */
+.kx-call {
+  background: linear-gradient(110deg, #f5c542, #fff6cc, #ffb3ba, #c7f5b6, #a8e6ff, #d9c2ff, #f5c542);
+  background-size: 300% 100%;
+  border: 1px solid #fff2b2;
+  color: #1a1206;
+  font-weight: 700;
+  box-shadow: 0 0 14px rgba(245, 197, 66, 0.55);
+  animation: kx-flow 4s linear infinite;
+}
+
+.kx-call-text {
+  background: linear-gradient(90deg, #f5c542, #fff6cc, #ffb3ba, #c7f5b6, #a8e6ff, #d9c2ff, #f5c542);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: kx-flow 4s linear infinite;
+}
+
+@keyframes kx-flow {
+  to { background-position: -300% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kx-call, .kx-call-text { animation: none; }
+}

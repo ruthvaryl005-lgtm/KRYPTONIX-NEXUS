@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "KRYPTONIX-NEXUS",
-  description: "Smart POS Terminal & Inventory System — Built by Nappier Girl",
+  description: "Smart POS Terminal & Inventory System",
 };
 
 export default function RootLayout({

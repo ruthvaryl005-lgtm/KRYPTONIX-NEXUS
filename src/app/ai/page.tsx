@@ -480,7 +480,7 @@ export default function AiAssistancePage() {
             </div>
 
             <div className="mb-2 flex gap-2 text-xs">
-              <button type="button" onClick={talk} disabled={!ready || loading || listening} className="rounded-full border border-[#E8C97A]/50 px-4 py-2 font-semibold text-[#E8C97A] disabled:opacity-45">
+              <button type="button" onClick={talk} disabled={!ready || loading || listening} className="kx-call rounded-full px-4 py-2 disabled:opacity-45">
                 {listening ? "Listening..." : "Talk to Core"}
               </button>
               {speaking && (

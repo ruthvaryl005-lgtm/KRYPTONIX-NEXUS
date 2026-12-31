@@ -40,7 +40,7 @@ export function CallBar({ threadId }: { threadId: number | null }) {
     setCanAsk("Notification" in window && "serviceWorker" in navigator && Notification.permission === "default");
   }, []);
   if (threadId === null) return null;
-  const button = "rounded-full border border-amber-400/50 px-4 py-2 text-sm font-semibold text-amber-200";
+  const button = "kx-call rounded-full px-4 py-2 text-sm";
   const start = (video: boolean) => window.dispatchEvent(new CustomEvent(START, { detail: { threadId, video } }));
   return (
     <div className="mb-2 flex flex-wrap gap-2">
@@ -290,15 +290,15 @@ export function CallCenter() {
     ) : null;
   return createPortal(
         <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-[#07060a]/95 p-4">
-          <p className="text-lg text-amber-100">
+          <p className="kx-call-text text-2xl font-bold">
             {call.phase === "ringing" ? `Incoming ${call.video ? "video" : "voice"} call` : call.phase === "calling" ? "Calling..." : "On a call"}
           </p>
-          <video ref={remoteVideo} autoPlay playsInline className={call.video ? "max-h-[55vh] w-full max-w-lg rounded-2xl bg-black" : "h-0 w-0"} />
-          {call.video && <video ref={localVideo} autoPlay playsInline muted className="h-28 rounded-xl bg-black" />}
+          <video ref={remoteVideo} autoPlay playsInline className={call.video ? "max-h-[55vh] w-full max-w-lg rounded-2xl border-2 border-amber-300 bg-black shadow-[0_0_24px_rgba(245,197,66,0.55)]" : "h-0 w-0"} />
+          {call.video && <video ref={localVideo} autoPlay playsInline muted className="h-28 rounded-xl border border-amber-300 bg-black" />}
           <div className="flex gap-3">
-            {call.phase === "ringing" && <button type="button" onClick={answer} className={`${button} border-emerald-400 bg-emerald-600 text-white`}>Answer</button>}
+            {call.phase === "ringing" && <button type="button" onClick={answer} className="kx-call rounded-full px-6 py-2 text-sm">Answer</button>}
             {call.phase !== "ringing" && (
-              <button type="button" className={`${button} border-white/30 text-white`} onClick={() => {
+              <button type="button" className="kx-call rounded-full px-4 py-2 text-sm" onClick={() => {
                 local.current?.getAudioTracks().forEach((t) => (t.enabled = muted));
                 setMuted(!muted);
               }}>

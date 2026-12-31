@@ -44,7 +44,7 @@ export default function CallsPage() {
   const input = "w-full rounded-xl border border-white/15 bg-[#181124] p-3 text-white";
   return (
     <div className="mx-auto max-w-xl px-4 py-6">
-      <h1 className="text-xl font-bold text-amber-100">NEXUS Calls</h1>
+      <h1 className="kx-call-text text-xl font-bold">NEXUS Calls</h1>
       <p className="text-sm text-slate-300">
         Phone calls use your phone and your airtime. For free-of-airtime calls between users, open a room in{" "}
         <Link href="/chats" className="text-amber-300 underline">Chats</Link>; these use data.
@@ -59,7 +59,7 @@ export default function CallsPage() {
         {contacts.map((c) => (
           <li key={c.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#140d1d] p-3 text-sm">
             <span className="min-w-0 flex-1 break-words text-slate-100">{c.name}<br /><span className="text-slate-400">{c.phone}</span></span>
-            <a href={`tel:${c.phone}`} className="rounded-lg border border-emerald-400/50 px-3 py-1 text-emerald-200">Call</a>
+            <a href={`tel:${c.phone}`} className="kx-call rounded-full px-4 py-1">Call</a>
             <button type="button" onClick={() => remove(c)} className="rounded-lg border border-red-400/50 px-3 py-1 text-red-200">Delete</button>
           </li>
         ))}
