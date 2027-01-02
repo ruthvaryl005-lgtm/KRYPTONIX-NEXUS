@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import IntroVideo from '@/components/IntroVideo';
 
 type AuthMode = 'password' | 'magic_link';
 
@@ -101,6 +102,7 @@ export default function LoginPage() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#060608] px-4 py-10 text-zinc-100 flex items-center justify-center">
+      <IntroVideo />
       {/* Ambient obsidian + gold aura */}
       <div
         aria-hidden="true"

@@ -1,3 +1,9 @@
+# KRYPTONIX-NEXUS
+
+![A laptop walkthrough of Overview, POS Terminal, Chats and NEXUS Core, shown with sample data](docs/preview.gif)
+
+*Preview shown with sample data.*
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

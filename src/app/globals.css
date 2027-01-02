@@ -374,3 +374,7 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   .kx-call, .kx-call-text { animation: none; }
 }
+
+.siteIntro { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #07060a; }
+.siteIntro video { width: 100%; height: 100%; object-fit: contain; }
+.siteIntro button { position: absolute; top: 16px; right: 16px; padding: 10px 18px; border: 1px solid #f5d58a; border-radius: 999px; background: #1c1428; color: #fff; cursor: pointer; }
